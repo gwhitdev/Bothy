@@ -141,6 +141,6 @@ Copy that one file to the server. Build on the same type of system, or use the `
 - The automatic accessibility check finds only some problems. Test with a screen reader too.
 - On Windows there is no lock on the data folder. Do not start two copies.
 
-## Licenses
+## Licences
 
-SQLite is in the public domain. The font Atkinson Hyperlegible Next has the SIL Open Font License (`assets/font-LICENSE.txt`).
+Bothy has the MIT licence (`LICENSE`). It includes two parts with their own terms. SQLite is in the public domain. The font Atkinson Hyperlegible Next has the SIL Open Font License (`assets/font-LICENSE.txt`).
