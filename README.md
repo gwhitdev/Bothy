@@ -31,6 +31,14 @@ From this, Bothy makes:
 
 When you need more control, use the parts below. `Manage` uses the same parts.
 
+## Documentation
+
+Read it [on GitHub](docs/documentation.md), or as a website with search:
+
+```sh
+go run ./docs
+```
+
 ## Start
 
 You need Go 1.24 and a C compiler (`gcc` or `clang`). The first build compiles SQLite and takes about 30 seconds or more. Later builds are fast.

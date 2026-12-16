@@ -1,6 +1,6 @@
 # Bothy for coding agents
 
-Read this file, then `examples/trips/main.go` and `examples/gallery/main.go`.
+Read this file, then `examples/trips/main.go` and `examples/gallery/main.go`. The folder `docs` explains each subject in full.
 
 ## Work in this order
 

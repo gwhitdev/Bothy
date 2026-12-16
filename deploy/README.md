@@ -19,6 +19,8 @@ docker compose logs app   # Shows the admin password. It shows one time.
 
 Open your domain, sign in as `admin`, and change the password on your account page. The old password stays in the log, so change it before you share the server.
 
+To deploy the documentation website, set `APP=./docs` in `.env`.
+
 ## Update
 
 ```sh
