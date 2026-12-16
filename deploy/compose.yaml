@@ -1,0 +1,36 @@
+# The Trips example behind Caddy. Read README.md in this folder.
+name: bothy
+services:
+  app:
+    build:
+      context: ..
+      args:
+        APP: ${APP:-./examples/trips}
+    restart: unless-stopped
+    stop_grace_period: 20s
+    environment:
+      BOTHY_HOSTS: ${DOMAIN:?Set DOMAIN in the .env file}
+      BOTHY_PROXY: "1" # Correct here, because only Caddy can reach the app.
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+
+volumes:
+  data:
+  certificates:

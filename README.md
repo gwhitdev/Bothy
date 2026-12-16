@@ -116,6 +116,8 @@ An agent must not delete data because of one bad prompt. `AskHuman` stops the ca
 
 ## Deploy
 
+For a full sample with Docker and automatic HTTPS, see [deploy](deploy/README.md).
+
 ```sh
 go build -trimpath -ldflags="-s -w" -o app ./examples/trips
 ```

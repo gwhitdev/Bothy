@@ -1,1 +1,3 @@
 data/
+deploy/.env
+deploy/*.db
