@@ -52,7 +52,7 @@ func Allow(name string, check func(c *Ctx) bool) Policy { return Policy{name, ch
 
 func (p Policy) mustBeSet(what string) {
 	if p.check == nil || p.name == "" {
-		panic("bothy: " + what + " has no policy. Use Public, SignedIn, Role or Allow.")
+		mistake("bothy: " + what + " has no policy. Use Public, SignedIn, Role or Allow.")
 	}
 }
 func (p Policy) allows(c *Ctx) bool { return p.check(c) }

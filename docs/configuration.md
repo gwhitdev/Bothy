@@ -82,5 +82,5 @@ app.Start = func() { fmt.Println("Runs one time, before the first request") }
 | Command | Use |
 |---|---|
 | `app` | Start the server |
-| `app describe` | Print all pages and actions as JSON |
+| `app describe` | Print all pages and actions as JSON, with the file and line that declared each one |
 | `app backup file.db` | Copy the database while the app runs |

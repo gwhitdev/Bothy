@@ -43,7 +43,7 @@ type Column[T any] struct {
 // Grid shows the table. Give it the fields of Grid that you need.
 func (t *Table[T]) Grid(c *Ctx, g Grid[T]) h.Node {
 	if g.Caption == "" || len(g.Columns) == 0 {
-		panic("bothy: a grid needs a Caption and Columns")
+		mistake("bothy: a grid needs a Caption and Columns")
 	}
 	if g.PerPage <= 0 {
 		g.PerPage = 20
@@ -85,7 +85,7 @@ func (t *Table[T]) Grid(c *Ctx, g Grid[T]) h.Node {
 		like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
 		for _, f := range g.Search {
 			if t.column(f) == nil {
-				panic("bothy: table " + t.name + " has no field " + f)
+				mistake("bothy: table " + t.name + " has no field " + f)
 			}
 			or = append(or, fmt.Sprintf(`%q like ? escape '\'`, f))
 			args = append(args, like)
@@ -97,7 +97,7 @@ func (t *Table[T]) Grid(c *Ctx, g Grid[T]) h.Node {
 	sort := g.Sort
 	for _, x := range g.Columns {
 		if x.Sort != "" && t.column(x.Sort) == nil {
-			panic("bothy: table " + t.name + " has no field " + x.Sort)
+			mistake("bothy: table " + t.name + " has no field " + x.Sort)
 		}
 		if s := q.Get(prefix + "sort"); x.Sort != "" && (s == x.Sort || s == "-"+x.Sort) {
 			sort = s
@@ -108,7 +108,7 @@ func (t *Table[T]) Grid(c *Ctx, g Grid[T]) h.Node {
 	if field != "" {
 		x := t.column(field)
 		if x == nil {
-			panic("bothy: table " + t.name + " has no field " + field)
+			mistake("bothy: table " + t.name + " has no field " + field)
 		}
 		order = fmt.Sprintf("%q", field)
 		if x.kind == kText {

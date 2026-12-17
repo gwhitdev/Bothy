@@ -30,6 +30,7 @@ type action struct {
 	askHuman, reads          bool
 	explain                  func(c *Ctx, in any) string
 	limit                    int
+	at                       string // The line that declared it.
 	per                      time.Duration
 }
 
@@ -58,7 +59,7 @@ func ReadOnly() Option { return func(a *action) { a.reads = true } }
 func AskHuman[In any](explain func(c *Ctx, in In) string) Option {
 	return func(a *action) {
 		if explain == nil || reflect.TypeFor[In]() != a.in {
-			panic("bothy: AskHuman on " + a.name + " needs a function that takes the input of the action")
+			mistake("bothy: AskHuman on " + a.name + " needs a function that takes the input of the action")
 		}
 		a.askHuman = true
 		a.explain = func(c *Ctx, in any) string { return explain(c, in.(In)) }
@@ -74,13 +75,13 @@ func Limit(n int, per time.Duration) Option { return func(a *action) { a.limit, 
 // it is the description of the MCP tool.
 func Action[In, Out any](a *App, name, about string, who Policy, run func(c *Ctx, in In) (Out, error), opts ...Option) {
 	if !actionName.MatchString(name) {
-		panic("bothy: an action name must look like add_note: " + name)
+		mistake("bothy: an action name must look like add_note: " + name)
 	}
 	if a.actions[name] != nil {
-		panic("bothy: two actions have the name " + name)
+		mistake("bothy: two actions have the name " + name)
 	}
 	if strings.TrimSpace(about) == "" {
-		panic("bothy: action " + name + " has no description")
+		mistake("bothy: action " + name + " has no description")
 	}
 	who.mustBeSet("action " + name)
 	t := reflect.TypeFor[In]()
@@ -88,17 +89,19 @@ func Action[In, Out any](a *App, name, about string, who Policy, run func(c *Ctx
 		run: func(c *Ctx, in any) (any, error) { return run(c, in.(In)) }}
 	act.reactors = reactorsOf(name, t)
 	if len(act.reactors) == 0 && slices.ContainsFunc(act.fields, func(f *field) bool { return f.Computed }) {
-		panic("bothy: " + name + " has a computed field, but " + t.Name() + " has no method React")
+		mistake("bothy: " + name + " has a computed field, but " + t.Name() + " has no method React")
 	}
 	for _, o := range opts {
 		o(act)
 	}
 	if act.askHuman && (act.humansOnly || who.name == Public.name) {
-		panic("bothy: AskHuman on " + name + " needs a signed-in policy and an action that programs can call")
+		mistake("bothy: AskHuman on " + name + " needs a signed-in policy and an action that programs can call")
 	}
 	if act.humansOnly && act.machinesOnly {
-		panic("bothy: nobody can call " + name)
+		mistake("bothy: nobody can call " + name)
 	}
+	act.at = a.line()
+	a.declare(act.at, "action "+name+": "+who.name)
 	a.actions[name] = act
 	a.order = append(a.order, act)
 }
@@ -416,6 +419,7 @@ func (a *App) describe() any {
 		AskHuman bool   `json:"ask_human"`
 		ReadOnly bool   `json:"read_only"`
 		Input    any    `json:"input"`
+		At       string `json:"at,omitempty"`
 	}
 	acts := []act{}
 	for _, x := range a.order {
@@ -427,7 +431,7 @@ func (a *App) describe() any {
 		} else if x.machinesOnly {
 			callers = "machines"
 		}
-		acts = append(acts, act{x.name, x.about, x.who.name, callers, x.askHuman, x.reads, schemaOf(x.fields)})
+		acts = append(acts, act{x.name, x.about, x.who.name, callers, x.askHuman, x.reads, schemaOf(x.fields), x.at})
 	}
-	return map[string]any{"app": a.cfg.Name, "pages": a.pages, "actions": acts}
+	return map[string]any{"app": a.cfg.Name, "pages": a.pages, "actions": acts, "files": a.byFile()}
 }

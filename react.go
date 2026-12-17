@@ -34,7 +34,7 @@ type Fields struct {
 func (f *Fields) Options(field string, list []Choice) {
 	x := f.act.field(field)
 	if x == nil || x.Computed || x.Kind == "bool" || x.Kind == "integer" || x.Kind == "number" {
-		panic("bothy: Options needs a text field of " + f.act.name + ", not " + field)
+		mistake("bothy: Options needs a text field of " + f.act.name + ", not " + field)
 	}
 	if list == nil {
 		list = []Choice{}
@@ -49,10 +49,10 @@ func reactorsOf(where string, t reflect.Type) [][]int {
 	ptr := reflect.PointerTo(t)
 	if _, ok := ptr.MethodByName("React"); ok {
 		if _, onValue := t.MethodByName("React"); onValue {
-			panic("bothy: " + where + ": React needs a pointer, such as func (x *" + t.Name() + ") React()")
+			mistake("bothy: " + where + ": React needs a pointer, such as func (x *" + t.Name() + ") React()")
 		}
 		if !ptr.Implements(reflect.TypeFor[Reactor]()) && !ptr.Implements(reflect.TypeFor[DataReactor]()) {
-			panic("bothy: " + where + ": React must be React() or React(c *bothy.Ctx, f *bothy.Fields)")
+			mistake("bothy: " + where + ": React must be React() or React(c *bothy.Ctx, f *bothy.Fields)")
 		}
 		out = append(out, []int{})
 	}
@@ -118,12 +118,12 @@ func link(action string, fields []*field) {
 		name, values, ok := strings.Cut(f.showTag, "=")
 		i := slices.IndexFunc(fields, func(o *field) bool { return o.Name == name })
 		if !ok || i < 0 {
-			panic(where + `: show must name a field and its value, such as show:"fuel=Gas"`)
+			mistake(where + `: show must name a field and its value, such as show:"fuel=Gas"`)
 		}
 		f.show = &condition{on: fields[i], values: strings.Split(values, "|")}
 		for _, v := range f.show.values {
 			if on := f.show.on; on.Kind == "bool" && v != "true" && v != "false" || on.Kind != "bool" && !slices.Contains(on.Options, v) || on.Computed {
-				panic(where + ": show compares only a checkbox, or a field with options that has the value " + v)
+				mistake(where + ": show compares only a checkbox, or a field with options that has the value " + v)
 			}
 		}
 	}
@@ -131,7 +131,7 @@ func link(action string, fields []*field) {
 		n := 0
 		for s := f.show; s != nil; s = s.on.show {
 			if n++; n > len(fields) {
-				panic("bothy: " + action + "." + f.Name + ": the show tags make a loop")
+				mistake("bothy: " + action + "." + f.Name + ": the show tags make a loop")
 			}
 		}
 	}

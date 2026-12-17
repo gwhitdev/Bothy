@@ -121,7 +121,7 @@ func columnsOf(where string, t reflect.Type) []*column {
 		return c
 	}
 	if t.Kind() != reflect.Struct {
-		panic("bothy: " + where + " needs a struct, not " + t.String())
+		mistake("bothy: " + where + " needs a struct, not " + t.String())
 	}
 	var out []*column
 	for i := range t.NumField() {
@@ -144,13 +144,13 @@ func columnsOf(where string, t reflect.Type) []*column {
 		if _, x.owner = sf.Tag.Lookup("owner"); x.owner {
 			x.idx = true
 			if x.kind != kText {
-				panic("bothy: " + t.Name() + "." + sf.Name + ": the owner must be text, because it is the ID of a user")
+				mistake("bothy: " + t.Name() + "." + sf.Name + ": the owner must be text, because it is the ID of a user")
 			}
 		}
 		if r := strings.Fields(sf.Tag.Get("ref")); len(r) > 0 {
 			x.ref, x.cascade = r[0], len(r) == 2 && r[1] == "cascade"
 			if x.kind != kText || len(r) > 1 && !x.cascade {
-				panic("bothy: " + t.Name() + "." + sf.Name + `: ref is for text, such as ref:"projects" or ref:"projects cascade"`)
+				mistake("bothy: " + t.Name() + "." + sf.Name + `: ref is for text, such as ref:"projects" or ref:"projects cascade"`)
 			}
 		}
 		out = append(out, x)
@@ -258,7 +258,7 @@ func (x *column) load(dst reflect.Value, v any) error {
 // stay. Open the table that a ref uses first.
 func OpenTable[T any](a *App, name string) *Table[T] {
 	if !actionName.MatchString(name) || strings.HasPrefix(name, "sqlite_") || a.tables[name] {
-		panic("bothy: bad table name, or the table is open: " + name)
+		mistake("bothy: bad table name, or the table is open: " + name)
 	}
 	typ := reflect.TypeFor[T]()
 	cols := columnsOf("table "+name, typ)
@@ -266,26 +266,27 @@ func OpenTable[T any](a *App, name string) *Table[T] {
 		checkTags("bothy: "+name+"."+typ.Field(i).Name, typ.Field(i).Tag)
 	}
 	if len(cols) == 0 {
-		panic("bothy: table " + name + " has no fields")
+		mistake("bothy: table " + name + " has no fields")
 	}
 	for i, x := range cols {
 		if !actionName.MatchString(x.name) || x.name == "id" || x.name == "created" || x.name == "rowid" || findColumn(cols[:i], x.name) != nil {
-			panic("bothy: table " + name + " cannot have a field with the name " + x.name)
+			mistake("bothy: table " + name + " cannot have a field with the name " + x.name)
 		}
 		if x.ref != "" && !a.tables[x.ref] && x.ref != name {
-			panic("bothy: " + name + "." + x.name + " uses the table " + x.ref + ". Open that table first.")
+			mistake("bothy: " + name + "." + x.name + " uses the table " + x.ref + ". Open that table first.")
 		}
 	}
 	a.tables[name] = true
+	a.declare(callerLine(), "table "+name)
 	if err := a.use(nil, true, func(q *sqlite.Conn) error { return migrate(q, name, cols) }); err != nil {
-		panic(fmt.Sprintf("bothy: cannot open table %s: %v", name, err))
+		mistake(fmt.Sprintf("bothy: cannot open table %s: %v", name, err))
 	}
 	var names, marks, sets []string
 	var owner *column
 	for _, x := range cols {
 		if x.owner {
 			if owner != nil {
-				panic("bothy: table " + name + " has two owners")
+				mistake("bothy: table " + name + " has two owners")
 			}
 			owner = x
 			a.owned[name] = x.name
@@ -668,6 +669,7 @@ func (a *App) Do(fn func(c *Ctx) error) (err error) {
 // Every runs a job again and again while the app runs. Each run is one
 // transaction. A run never starts before the last one ends.
 func (a *App) Every(period time.Duration, name string, job func(c *Ctx) error) {
+	a.declare(callerLine(), "job "+name+": every "+period.String())
 	a.jobs = append(a.jobs, func() {
 		t := time.NewTicker(period)
 		defer t.Stop()

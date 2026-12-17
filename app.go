@@ -90,6 +90,8 @@ type App struct {
 	views     *views
 	db        *database
 	jobs      []func()
+	declared  []declaration // For "describe": what each line of the app declares.
+	building  bool          // Bothy declares its own pages, so no line of the app is the cause.
 	ctx       context.Context
 	cancel    context.CancelFunc
 	refs      map[string]*refInfo
@@ -100,6 +102,7 @@ type pageInfo struct {
 	Path  string `json:"path"`
 	Title string `json:"title"`
 	Who   string `json:"who"`
+	At    string `json:"at,omitempty"`
 	who   Policy
 }
 
@@ -237,13 +240,15 @@ func loadSecret(path string) []byte {
 func (a *App) Page(path, title string, who Policy, view func(c *Ctx) (h.Node, error)) {
 	who.mustBeSet("page " + path)
 	if strings.HasPrefix(path, "/_bothy") || strings.HasPrefix(path, "/do/") || strings.HasPrefix(path, "/api/") {
-		panic("bothy: the path " + path + " is reserved")
+		mistake("bothy: the path " + path + " is reserved")
 	}
 	a.page(path, title, who, view)
 }
 
 func (a *App) page(path, title string, who Policy, view func(c *Ctx) (h.Node, error)) {
-	a.pages = append(a.pages, pageInfo{path, title, who.name, who})
+	at := a.line()
+	a.pages = append(a.pages, pageInfo{path, title, who.name, at, who})
+	a.declare(at, "page "+path+": "+who.name)
 	if strings.HasSuffix(path, "/") {
 		path += "{$}"
 	}
@@ -403,9 +408,17 @@ func (a *App) build() {
 	a.db.lock()
 	if a.hasAskHuman() {
 		if a.Users == nil {
-			panic("bothy: AskHuman needs App.Users, because a person must sign in to decide")
+			at := ""
+			for _, x := range a.order {
+				if x.askHuman && at == "" {
+					at = x.at
+				}
+			}
+			mistakeAt(at, "bothy: AskHuman needs App.Users, because a person must sign in to decide")
 		}
+		a.building = true
 		a.addApprovals()
+		a.building = false
 	}
 	if a.SignInPath != "" {
 		ok := false
@@ -413,7 +426,7 @@ func (a *App) build() {
 			ok = ok || p.Path == a.SignInPath && p.Who == Public.name
 		}
 		if !ok {
-			panic("bothy: SignInPath must be a Public page")
+			mistakeAt("", "bothy: SignInPath must be a Public page")
 		}
 	}
 	a.mux.HandleFunc("POST /do/{name}", a.serveForm)

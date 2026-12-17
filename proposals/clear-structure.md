@@ -380,7 +380,7 @@ It helps 1, 3 and 5. It costs 9 a little: two new words, and a handle type with 
 
 Each step can be merged alone. Each step keeps the current API until the last step.
 
-1. **Source lines.** Record the caller in each declaration. Put the line in each error at the start, and group `describe` by file. No change to the API.
+1. **Source lines.** Done. Record the caller in each declaration. Put the line in each error at the start, and group `describe` by file. No change to the API.
 2. **Handles for actions.** `Action` returns `*Act[In, Out]`. `Form` and `DialogForm` accept a handle or a string. `MachinesOnly` returns a type that `Form` refuses.
 3. **Routes.** `app.Page` returns `*Route`. Add `PageFor`, `RouteFor[P]`, `Href`, `Link` and `app.Menu(...)`. Go does not permit a field and a method with the same name, so the field `Menu` becomes `MenuPaths` for one release.
 4. **Templates.** Add `app.Template`, the check of the parse tree at the start, and `href`. Add "Not checked" to `describe`.

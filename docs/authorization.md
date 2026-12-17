@@ -139,4 +139,19 @@ Print each page and action with its policy:
 go run ./examples/trips describe
 ```
 
+Each page and action has `at`, the file and line that declared it. The part `files` lists the tables, actions, pages, migrations and jobs of each file, in the order of the declarations, with the policy of each one:
+
+```json
+"files": {
+  "examples/trips/main.go": [
+    "31: table trips",
+    "31: action add_trip: signed-in",
+    "31: page /trips: signed-in",
+    "35: page /: signed-in"
+  ]
+}
+```
+
+A declaration that comes from `Manage` or `AddAccounts` has the line of that call. `(bothy)` is for the parts that Bothy adds itself, such as the page for approvals.
+
 Read this list before each release.

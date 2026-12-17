@@ -10,7 +10,7 @@ If you change Bothy itself, read `docs/principles.md` first. A new function must
 2. If not, write a struct for the data and call `bothy.OpenTable[T](app, "name")`.
 3. Declare each action with `bothy.Action`, and each page with `app.Page`.
 4. Show actions with `c.Form("name")` or `c.DialogForm("Button text", "name")`.
-5. Run `go vet ./...` and `go run . describe`. Read the policies in the output.
+5. Run `go vet ./...` and `go run . describe`. Read the policies in the output. The part `files` lists each declaration with its file and line.
 
 ## Signatures
 

@@ -52,11 +52,11 @@ type viewCopy struct {
 func (a *App) Templates(files fs.FS, folder string) {
 	files, err := fs.Sub(files, folder)
 	if err != nil {
-		panic("bothy: " + err.Error())
+		mistake("bothy: " + err.Error())
 	}
 	v, err := a.readViews(files)
 	if err != nil {
-		panic("bothy: " + err.Error())
+		mistake("bothy: " + err.Error())
 	}
 	a.views = v
 }
@@ -156,7 +156,7 @@ func (c *Ctx) View(name string, data any) (h.Node, error) {
 // data, such as {{.User.Name}}.
 func (a *App) View(path, title string, who Policy, name string) {
 	if a.views == nil || a.views.pages[name] == nil {
-		panic("bothy: there is no template " + name + ". Call App.Templates first")
+		mistake("bothy: there is no template " + name + ". Call App.Templates first")
 	}
 	a.Page(path, title, who, func(c *Ctx) (h.Node, error) { return c.View(name, c) })
 }
@@ -212,7 +212,7 @@ func (a *App) viewFuncs(x *viewCopy) template.FuncMap {
 	}
 	for n, f := range a.Funcs {
 		if m[n] != nil {
-			panic("bothy: the template function " + n + " is part of Bothy")
+			mistake("bothy: the template function " + n + " is part of Bothy")
 		}
 		m[n] = f
 	}

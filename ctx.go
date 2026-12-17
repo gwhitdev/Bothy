@@ -146,7 +146,7 @@ func (c *Ctx) formView(name string, opts []FormOption) *formView {
 	for _, m := range []map[string]string{v.fixed, v.fill} {
 		for f := range m {
 			if x := act.field(f); x == nil || x.Computed {
-				panic("bothy: action " + name + " has no field " + f + " that a form can set")
+				mistake("bothy: action " + name + " has no field " + f + " that a form can set")
 			}
 		}
 	}
@@ -172,7 +172,7 @@ func (c *Ctx) formKey(name string, opts []FormOption) string {
 func (c *Ctx) Form(name string, opts ...FormOption) h.Node {
 	act := c.app.actions[name]
 	if act == nil || act.machinesOnly {
-		panic("bothy: no form for action " + name)
+		mistake("bothy: no form for action " + name)
 	}
 	if !act.who.allows(c) {
 		return nil
@@ -332,10 +332,10 @@ func (c *Ctx) Part(name string, view func() h.Node) h.Node {
 // partOnly answers a request for one part. The other parts do not run.
 func (c *Ctx) partOnly(name string, view func() h.Node) (h.Node, bool) {
 	if !actionName.MatchString(name) {
-		panic("bothy: a part name must look like monthly_totals: " + name)
+		mistake("bothy: a part name must look like monthly_totals: " + name)
 	}
 	if c.inPart {
-		panic("bothy: the part " + name + " is inside a different part")
+		mistake("bothy: the part " + name + " is inside a different part")
 	}
 	if c.wantPart == name {
 		c.part = c.drawPart(name, view)

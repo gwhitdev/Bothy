@@ -1,6 +1,7 @@
 # Errors and Logging
 
 - [Introduction](#introduction)
+- [Mistakes in the Code](#mistakes-in-the-code)
 - [Errors for the User](#errors-for-the-user)
 - [Private Errors](#private-errors)
 - [Database Errors](#database-errors)
@@ -9,6 +10,16 @@
 ## Introduction
 
 There are two types of error. A `Problem` is for the user to read. All other errors are private. They go to the log, and the user gets a reference number.
+
+## Mistakes in the Code
+
+A wrong declaration stops the app at the start. The message has the file and the line that you wrote:
+
+```txt
+panic: bothy: trips.go:31: action add_trip has no description
+```
+
+For a mistake inside `Manage` or `AddAccounts`, the line is the line of that call. For a mistake that Bothy finds while a page runs, such as a form for an action that does not exist, the message goes to the log. Its line is in the function of the page, also if a template caused it. A page from `app.View` has no function of yours, so that message has no line.
 
 ## Errors for the User
 
