@@ -1,0 +1,7 @@
+$ bothy create view trips with name for everyone owned by each person
+---
+bothy create view trips with name for everyone owned by each person
+                                  ^^^
+Rows that each person owns need people who are signed in.
+Remove "for everyone", or remove "owned by each person".
+exit 2

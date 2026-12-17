@@ -1,0 +1,12 @@
+$ bothy create view trips with name, leaves as dat --json
+---
+{
+  "error": {
+    "length": 3,
+    "message": "\"dat\" is not a type. Did you mean \"date\"?",
+    "more": "The types are \"text\", \"long text\", \"date\", \"email\", \"url\", \"secret\", \"number\", \"decimal\", \"yes or no\", \"link to trips\", \"part of trips\", or options such as \"Idea or Booked\".",
+    "position": 45,
+    "sentence": "bothy create view trips with name, leaves as dat"
+  }
+}
+exit 2

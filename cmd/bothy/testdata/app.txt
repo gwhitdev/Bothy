@@ -1,0 +1,13 @@
+$ bothy create app trips
+---
+bothy create app trips
+
+app := bothy.New("Trips")
+bothy.AddAccounts(app)
+app.Menu = []string{}
+app.Run()
+
+Folder   trips, with main.go
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

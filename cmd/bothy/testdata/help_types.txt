@@ -1,0 +1,29 @@
+$ bothy help types
+---
+Fields follow "with". Commas or "and" separate them: with name, leaves as date and status as Idea or Booked.
+
+Types, after "as"
+  text                         string   max:"200"
+  long text                    string   kind:"long" max:"5000"
+  date                         string   kind:"date"
+  email                        string   kind:"email" max:"254"
+  url                          string   kind:"url" max:"2000"
+  secret                       string   kind:"secret" max:"200"
+  number                       int      
+  decimal                      float64  
+  yes or no                    bool     
+  Idea or Booked or Complete   string   options:"Idea|Booked|Complete"
+  link to trips                string   ref:"trips"
+  part of trips                string   ref:"trips cascade"
+
+Words after the type
+  optional                     optional:""
+  unique                       unique:"nocase" for text, unique:"" for others
+  at most 80 characters        max:"80"
+  at least 3 characters        min:"3"
+  from 1 to 500                min:"1" max:"500"
+  labelled "Leaves on"         label:"Leaves on"
+  only when status is Booked   show:"status=Booked"
+
+Without "as", a field is text. Each text field gets a most, so nobody can fill the database.
+exit 0

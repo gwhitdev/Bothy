@@ -1,0 +1,7 @@
+$ bothy create view trips with name for admin
+---
+bothy create view trips with name for admin
+                                      ^^^^^
+"admin" is not a group of people. Did you mean "admins"?
+After "for", write "signed-in people", "admins", "role editor" or "everyone".
+exit 2

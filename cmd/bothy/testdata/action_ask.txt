@@ -1,0 +1,20 @@
+$ bothy create action remove_old_trips for admins
+---
+bothy create action remove_old_trips for admins
+
+type RemoveOldTrips struct {
+	ID string `max:"40"`
+}
+
+bothy.Action(app, "remove_old_trips", "Remove old trips.", bothy.Role("admin"),
+	func(c *bothy.Ctx, in RemoveOldTrips) (struct{}, error) {
+		return struct{}{}, errors.New("Not written yet")
+	},
+	bothy.AskHuman(func(c *bothy.Ctx, in RemoveOldTrips) string {
+		return "Remove old trips?"
+	}))
+
+Asks     A program must ask a person first, because the name starts with remove.
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

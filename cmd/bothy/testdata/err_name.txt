@@ -1,0 +1,7 @@
+$ bothy create view "old trips" with name
+---
+bothy create view "old trips" with name
+                  ^^^^^^^^^^^
+"old trips" cannot be the name of a view.
+A name has small letters, digits and _, and starts with a letter. Use old_trips or a different name.
+exit 2

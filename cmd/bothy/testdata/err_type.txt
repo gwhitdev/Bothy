@@ -1,0 +1,7 @@
+$ bothy create view trips with name, leaves as dat
+---
+bothy create view trips with name, leaves as dat
+                                             ^^^
+"dat" is not a type. Did you mean "date"?
+The types are "text", "long text", "date", "email", "url", "secret", "number", "decimal", "yes or no", "link to trips", "part of trips", or options such as "Idea or Booked".
+exit 2

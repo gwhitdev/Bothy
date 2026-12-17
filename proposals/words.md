@@ -1,6 +1,6 @@
 # Proposal: Commands in Plain Words
 
-Status: design. Nothing here is built yet. Read it with [The Command Line](cli.md).
+Status: step 1 is built in `cmd/bothy`: it reads sentences and shows what they mean. It writes no files yet. Read it with [The Command Line](cli.md).
 
 - [The Request](#the-request)
 - [The Decision in Short](#the-decision-in-short)
@@ -93,7 +93,7 @@ bothy create view geese singular goose
 
 ## Fields in Plain Words
 
-A field list follows `with`. Commas separate the fields. Each field is a name, then words that describe it.
+A field list follows `with`. Commas or `and` separate the fields: `with name, leaves as date and paid as yes or no`. Each field is a name, then words that describe it.
 
 | Words | Go | Tag |
 |---|---|---|
@@ -128,7 +128,7 @@ Each text field gets a `max`. A field without one is a way to fill the database.
 
 The short sentence is the safe one. To open a view to the public, the developer must write `for everyone`, and the code then has `bothy.Public`, a name that a reviewer can find.
 
-If the app has no accounts and the policy is not `Public`, nobody can sign in. The plan says so, and tells you to add `and accounts` or to run `bothy create accounts`.
+If the app has no accounts and the policy is not `Public`, nobody can sign in. The plan says so, and tells you to run `bothy create accounts`. There is no clause `and accounts`, because `and` separates fields.
 
 ## bothy create view
 
@@ -387,7 +387,7 @@ Principle 9 is the cost. The words are worth learning when they prevent a mistak
 
 ## Order of Work
 
-1. **The parser and `bothy help`.** The words, the field types and the policies, with golden tests. No files are written.
+1. **The parser and `bothy help`.** The words, the field types and the policies, with golden tests. No files are written. *Built.*
 2. **`create table`, `create section`, `add field`, `rename field`.** These need the least code.
 3. **`create view`**, with templates, tests and the checks after it writes.
 4. **`create page`, `create action`, `create job`, `create migration`, `create accounts`, `create app`.**

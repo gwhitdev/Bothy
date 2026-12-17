@@ -1,0 +1,6 @@
+$ bothy create view trips with person owned by each person
+---
+bothy create view trips with person owned by each person
+                             ^^^^^^
+The field person is the owner of each row. Give your field a different name.
+exit 2

@@ -1,0 +1,6 @@
+$ bothy create view trips with status as "A|B" or C
+---
+bothy create view trips with status as A|B or C
+                                       ^^^
+An option cannot have the characters | ` or ".
+exit 2

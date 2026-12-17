@@ -1,0 +1,7 @@
+$ bothy create view trips with paid as yes or no unique
+---
+bothy create view trips with paid as yes or no unique
+                                               ^^^^^^
+A yes or no field cannot be unique.
+A yes or no field is always optional.
+exit 2

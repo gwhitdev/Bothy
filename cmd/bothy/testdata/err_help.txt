@@ -1,0 +1,7 @@
+$ bothy help typs
+---
+bothy help typs
+           ^^^^
+There is no help for "typs". Did you mean "types"?
+Help is for app, accounts, view, section, table, page, action, job, migration, field, types and who.
+exit 2

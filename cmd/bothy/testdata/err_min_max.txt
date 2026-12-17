@@ -1,0 +1,6 @@
+$ bothy create view trips with grams as number from 9 to 3
+---
+bothy create view trips with grams as number from 9 to 3
+                                             ^^^^
+The least is more than the most.
+exit 2

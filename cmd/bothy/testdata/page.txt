@@ -1,0 +1,10 @@
+$ bothy create page /trips/{id}/print for everyone
+---
+bothy create page /trips/{id}/print called Print for everyone
+
+app.Page("/trips/{id}/print", "Print", bothy.Public, func(c *bothy.Ctx) (h.Node, error) {
+	return h.H1("Print"), nil
+})
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

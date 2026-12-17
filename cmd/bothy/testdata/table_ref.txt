@@ -1,0 +1,17 @@
+$ bothy create table kit with item, grams as number, trip as part of trips, owner_note as text optional
+---
+bothy create table kit with item, grams as number, trip as part of trips, owner_note as text optional
+
+type Kit struct {
+	Item      string `max:"200"`
+	Grams     int
+	Trip      string `ref:"trips cascade"`
+	OwnerNote string `max:"200" optional:""`
+}
+
+kit := bothy.OpenTable[Kit](app, "kit")
+
+Table    kit. It has no pages or actions.
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

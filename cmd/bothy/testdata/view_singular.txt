@@ -1,0 +1,17 @@
+$ bothy create view geese singular goose with name
+---
+bothy create view geese singular goose with name
+
+type Goose struct {
+	Name string `max:"200"`
+}
+
+Table    geese
+Who      bothy.SignedIn
+Actions  add_goose, change_goose, remove_goose
+         remove_goose asks a person first when a program calls it.
+Pages    /geese, /geese/{id}
+Files    geese.go, views/geese.html, views/goose.html, geese_test.go
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

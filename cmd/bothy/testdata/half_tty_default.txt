@@ -1,0 +1,23 @@
+$ bothy create view trips
+< name
+< 
+---
+Fields, with commas (such as name, leaves as date): Who can use it? signed-in people, admins, role editor, everyone, or owned by each person [signed-in people]: 
+The full sentence:
+  bothy create view trips with name
+
+bothy create view trips with name
+
+type Trip struct {
+	Name string `max:"200"`
+}
+
+Table    trips
+Who      bothy.SignedIn
+Actions  add_trip, change_trip, remove_trip
+         remove_trip asks a person first when a program calls it.
+Pages    /trips, /trips/{id}
+Files    trips.go, views/trips.html, views/trip.html, trips_test.go
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

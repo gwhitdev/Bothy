@@ -1,0 +1,19 @@
+$ bothy create a new view trips with name unique, leaves as date labelled "Leaves on", status as Idea or Booked or Complete
+---
+bothy create view trips with name unique, leaves as date labelled "Leaves on", status as Idea or Booked or Complete
+
+type Trip struct {
+	Name   string `max:"200" unique:"nocase"`
+	Leaves string `kind:"date" label:"Leaves on"`
+	Status string `options:"Idea|Booked|Complete"`
+}
+
+Table    trips
+Who      bothy.SignedIn
+Actions  add_trip, change_trip, remove_trip
+         remove_trip asks a person first when a program calls it.
+Pages    /trips, /trips/{id}
+Files    trips.go, views/trips.html, views/trip.html, trips_test.go
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

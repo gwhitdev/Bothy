@@ -1,0 +1,25 @@
+$ bothy create view trips with name --json
+---
+{
+  "result": {
+    "verb": "create",
+    "noun": "view",
+    "name": "trips",
+    "singular": "trip",
+    "type": "Trip",
+    "title": "Trips",
+    "policy": "bothy.SignedIn",
+    "fields": [
+      {
+        "name": "name",
+        "go": "Name",
+        "go_type": "string",
+        "tag": "max:\"200\"",
+        "words": "name"
+      }
+    ],
+    "sentence": "bothy create view trips with name",
+    "code": "type Trip struct {\n\tName string `max:\"200\"`\n}\n"
+  }
+}
+exit 0

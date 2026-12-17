@@ -1,0 +1,7 @@
+$ bothy create new view
+---
+bothy create new view
+                      ^
+A view needs a name and fields.
+Use: bothy create view trips with name, leaves as date [for who] [owned by each person] [singular trip]
+exit 2

@@ -1,0 +1,6 @@
+$ bothy create view trips with name for admins for everyone
+---
+bothy create view trips with name for admins for everyone
+                                             ^^^
+Write the clause "for" one time.
+exit 2

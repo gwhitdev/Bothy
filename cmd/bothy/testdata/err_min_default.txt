@@ -1,0 +1,7 @@
+$ bothy create view trips with name at least 300 characters
+---
+bothy create view trips with name at least 300 characters
+                                  ^^
+The least is more than 200, the most by default.
+Write: from 300 to a larger number.
+exit 2

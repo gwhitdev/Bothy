@@ -1,0 +1,27 @@
+$ bothy create new view
+< trips
+< name unique, leaves as date
+< owned by each person
+---
+Name of the view, plural (such as trips): Fields, with commas (such as name, leaves as date): Who can use it? signed-in people, admins, role editor, everyone, or owned by each person [signed-in people]: 
+The full sentence:
+  bothy create view trips with name unique, leaves as date owned by each person
+
+bothy create view trips with name unique, leaves as date owned by each person
+
+type Trip struct {
+	Person string `owner:"" ref:"accounts cascade" private:""`
+	Name   string `max:"200" unique:"nocase"`
+	Leaves string `kind:"date"`
+}
+
+Table    trips
+Who      bothy.SignedIn
+Actions  add_trip, change_trip, remove_trip
+         remove_trip asks a person first when a program calls it.
+Pages    /trips, /trips/{id}
+Files    trips.go, views/trips.html, views/trip.html, trips_test.go
+Owner    Each person sees and changes only their own rows.
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

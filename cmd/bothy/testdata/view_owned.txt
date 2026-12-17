@@ -1,0 +1,22 @@
+$ bothy create view entries with day as date, work as "Office" or "On site", place at most 80 characters only when work is "On site", minutes as number from 5 to 1440 owned by each person
+---
+bothy create view entries with day as date, work as Office or "On site", place at most 80 characters only when work is "On site", minutes as number from 5 to 1440 owned by each person
+
+type Entry struct {
+	Person  string `owner:"" ref:"accounts cascade" private:""`
+	Day     string `kind:"date"`
+	Work    string `options:"Office|On site"`
+	Place   string `max:"80" show:"work=On site"`
+	Minutes int    `min:"5" max:"1440"`
+}
+
+Table    entries
+Who      bothy.SignedIn
+Actions  add_entry, change_entry, remove_entry
+         remove_entry asks a person first when a program calls it.
+Pages    /entries, /entries/{id}
+Files    entries.go, views/entries.html, views/entry.html, entries_test.go
+Owner    Each person sees and changes only their own rows.
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

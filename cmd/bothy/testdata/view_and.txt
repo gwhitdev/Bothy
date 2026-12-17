@@ -1,0 +1,19 @@
+$ bothy make view trips with name, leaves as date, and paid as yes or no for admins
+---
+bothy create view trips with name, leaves as date, paid as yes or no for admins
+
+type Trip struct {
+	Name   string `max:"200"`
+	Leaves string `kind:"date"`
+	Paid   bool
+}
+
+Table    trips
+Who      bothy.Role("admin")
+Actions  add_trip, change_trip, remove_trip
+         remove_trip asks a person first when a program calls it.
+Pages    /trips, /trips/{id}
+Files    trips.go, views/trips.html, views/trip.html, trips_test.go
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

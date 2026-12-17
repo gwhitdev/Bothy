@@ -1,0 +1,9 @@
+$ bothy check
+---
+bothy check
+
+Runs     go vet ./..., go run . describe, go test ./...
+Checks   the rules in AGENTS.md
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

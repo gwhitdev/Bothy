@@ -1,0 +1,6 @@
+$ bothy create view trips with name, for
+---
+bothy create view trips with name, for
+                                   ^^^
+"for" is a word of the sentence, so it cannot be the name of a field.
+exit 2

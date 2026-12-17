@@ -1,0 +1,8 @@
+$ bothy show app
+---
+bothy show app
+
+Runs     go run . describe
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

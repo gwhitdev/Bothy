@@ -1,0 +1,9 @@
+$ bothy remove field notes from trips
+---
+bothy remove field notes from trips
+
+Struct   Removes the field Notes from the struct of trips.
+Data     The column and its data stay in the database.
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

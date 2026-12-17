@@ -1,0 +1,7 @@
+$ bothy create view trips with fuel as None or Gas, size only when fuel is Gaz
+---
+bothy create view trips with fuel as None or Gas, size only when fuel is Gaz
+                                                                         ^^^
+"Gaz" is not an option of fuel. Did you mean "Gas"?
+The options are None and Gas.
+exit 2

@@ -1,0 +1,15 @@
+$ bothy create action archive_trip
+---
+bothy create action archive_trip
+
+type ArchiveTrip struct {
+	ID string `max:"40"`
+}
+
+bothy.Action(app, "archive_trip", "Archive trip.", bothy.SignedIn,
+	func(c *bothy.Ctx, in ArchiveTrip) (struct{}, error) {
+		return struct{}{}, errors.New("Not written yet")
+	})
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0

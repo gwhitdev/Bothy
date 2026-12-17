@@ -1,0 +1,7 @@
+$ bothy show app now
+---
+bothy show app now
+               ^^^
+"now" is not a part of this sentence.
+Use: bothy show app
+exit 2

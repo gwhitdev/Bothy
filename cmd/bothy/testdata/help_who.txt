@@ -1,0 +1,10 @@
+$ bothy help who
+---
+Who can use a view, a section, a page or an action
+  (nothing)              bothy.SignedIn         The default. Only people who are signed in.
+  for signed-in people   bothy.SignedIn         People who are signed in.
+  for admins             bothy.Role("admin")    People with the role admin.
+  for role editor        bothy.Role("editor")   People with the role that you name.
+  for everyone           bothy.Public           All people and programs, also without an account.
+  owned by each person   bothy.SignedIn         Each person sees and changes only their own rows.
+exit 0

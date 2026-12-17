@@ -1,0 +1,11 @@
+$ bothy create migration "booked view"
+---
+bothy create migration "booked view"
+
+app.Migrate("booked view", `
+`)
+
+Where    After the last OpenTable in main.go. Do not change it after it runs.
+
+Nothing is written. This version of bothy reads sentences only.
+exit 0
