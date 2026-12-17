@@ -2,6 +2,7 @@ package bothy
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -125,8 +126,26 @@ func (w *world) get(c *http.Client, path string) (int, string) {
 }
 func (w *world) post(c *http.Client, name string, v url.Values) (int, string) {
 	w.t.Helper()
-	r, err := c.PostForm(w.srv.URL+"/do/"+name, v)
+	r, err := c.PostForm(w.srv.URL+"/do/"+name, w.signed(c, name, v))
 	return read(w.t, r, err)
+}
+
+// signed adds the signature of a form that has no Fix values.
+func (w *world) signed(c *http.Client, name string, v url.Values) url.Values {
+	u, _ := url.Parse(w.srv.URL)
+	id := ""
+	for _, k := range c.Jar.Cookies(u) {
+		if k.Name == "bothy" {
+			s, _, _ := strings.Cut(k.Value, ".")
+			b, _ := base64.RawURLEncoding.DecodeString(s)
+			id = string(b)
+		}
+	}
+	out := url.Values{"_fixed": {""}, "_sig": {w.app.sign("fixed", id+"\x00"+name+"\x00")}}
+	for k, x := range v {
+		out[k] = x
+	}
+	return out
 }
 func (w *world) raw(method, path, token, body string, head ...string) (int, string) {
 	w.t.Helper()
@@ -329,7 +348,7 @@ func TestApproval(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			r, err := bob.PostForm(w.srv.URL+"/do/approve_request", form)
+			r, err := bob.PostForm(w.srv.URL+"/do/approve_request", w.signed(bob, "approve_request", form))
 			if err == nil {
 				r.Body.Close()
 				if r.StatusCode == 200 {

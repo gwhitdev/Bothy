@@ -56,6 +56,8 @@ A field can be a `string`, `bool`, `int`, `int64` or `float64`.
 | `options` | The permitted values, with a vertical line between them |
 | `pattern` | A regular expression for the full text |
 | `kind` | The kind of text |
+| `show` | The condition for the field. See [Reactive Forms](reactive-forms.md#showing-fields) |
+| `computed` | The app calculates the field. See [Reactive Forms](reactive-forms.md#calculating-values) |
 
 Text without `max` can have 1,000 characters. Bothy removes the spaces at the start and the end, except in a `secret`.
 

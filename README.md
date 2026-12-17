@@ -45,11 +45,12 @@ You need Go 1.24 and a C compiler (`gcc` or `clang`). The first build compiles S
 
 ```sh
 go run ./examples/trips     # accounts, two linked tables, SQL, a chart
+go run ./examples/timesheet # private rows, a form that reacts, HTML templates
 go run ./examples/gallery   # all UI parts
 go run ./examples/notes     # the smallest app
 ```
 
-Open <http://127.0.0.1:8080>. `trips` prints the admin password one time.
+Open <http://127.0.0.1:8080>. `trips` and `timesheet` print the admin password one time.
 
 ## Data
 
@@ -74,6 +75,45 @@ loads := bothy.Query[load](c, `
 Tags: `unique`, `unique:"nocase"`, `index`, `ref:"trips"`, `ref:"trips cascade"`, `was:"old_name"`, `private`. If you remove a field, its column and data stay.
 
 `app.Migrate("name", "SQL")` runs a script one time, for a view, a trigger or FTS5 search. `app backup file.db` copies the database while the app runs. `app.Every(time.Hour, "name", job)` runs a job.
+
+## Private rows
+
+```go
+type Entry struct {
+	Person string `owner:""`
+	Minutes int
+}
+```
+
+In a request, this table contains only the rows of the user. This is true for pages, forms, the API and AI agents, and you write no check. Bothy refuses raw SQL on the table, unless the SQL has `:me`. See [Authorization](docs/authorization.md#owned-rows).
+
+## Forms that react
+
+```go
+type Pack struct {
+	Fuel   string `options:"None|Gas"`
+	Size   string `options:"100 g|230 g" show:"fuel=Gas"`
+	Weight int
+	Count  int
+	Total  int `computed:""`
+}
+
+func (p *Pack) React() { p.Total = p.Weight * p.Count }
+```
+
+The total changes while the user types, and the server calculates it again on save. You write no JavaScript. See [Reactive Forms](docs/reactive-forms.md).
+
+## Templates
+
+Write pages with Go functions or as HTML files:
+
+```html
+<h1>Trips</h1>
+{{range .}}<p data-key="{{.ID}}">{{.Data.Name}}</p>{{end}}
+{{dialog "Add trip" "add_trip"}}
+```
+
+See [Templates](docs/templates.md).
 
 ## UI
 
@@ -144,8 +184,8 @@ Copy that one file to the server. Build on the same type of system, or use the `
 
 - This is version 0. No independent person has examined its security.
 - It is for one server. SQLite has one writer at a time, so actions that change data run one after the other. Keep slow work, such as a call to another server, out of them.
-- `Manage` gives the same rights to all users that its policy permits. For data that belongs to one user, use `Grid` with a `Filter`, and check the owner in each action.
-- `c.Later` runs the page function again for each part. Put slow work inside the part.
+- `Manage` gives the same rights to all users that its policy permits. For data that belongs to one user, put `owner` on a field of the table.
+- `c.Part` and `c.Later` run the page function again for each part. Put slow work inside the part.
 - There is no file upload, no email, no password reset by email, no OAuth and no translation of the framework text.
 - Approvals stop after one hour or when the app restarts.
 - The automatic accessibility check finds only some problems. Test with a screen reader too.

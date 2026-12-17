@@ -1,0 +1,7 @@
+<li data-key="{{.ID}}">
+	<span class="grow">
+		{{.Data.Day}} {{if eq .Data.Work "On site"}}{{badge "info" .Data.Place}}{{end}}<br>
+		<small>{{.Data.Minutes}} minutes, {{.Data.Pay}}</small>
+	</span>
+	{{dialog "Remove" "remove_entry" (fix "id" .ID) (button "Remove entry") (say "Remove this entry? You cannot undo this.") (class "danger")}}
+</li>

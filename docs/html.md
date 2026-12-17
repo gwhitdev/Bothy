@@ -9,7 +9,7 @@
 
 ## Introduction
 
-Bothy has no template language. You build HTML with Go functions from the package `h`. The compiler finds your mistakes, and all text is escaped.
+This page shows how to build HTML with Go functions from the package `h`. The compiler finds your mistakes, and all text is escaped. If you prefer HTML files, use [templates](templates.md).
 
 ## Building Elements
 

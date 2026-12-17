@@ -5,6 +5,7 @@
     - [Reading Rows](#reading-rows)
     - [Changing Rows](#changing-rows)
 - [Values](#values)
+    - [The Current User](#the-current-user)
 - [Transactions](#transactions)
 - [Backups](#backups)
 - [Performance](#performance)
@@ -70,6 +71,16 @@ Use one `?` for each value. The SQL text must be a constant, so [injection](prot
 | `time.Time` | `INTEGER`, in microseconds from 1970 |
 | `[]byte` | `BLOB` |
 | Other types in a table | `TEXT`, as JSON |
+
+### The Current User
+
+`:me` is the ID of the user. You do not give a value for it:
+
+```go
+mine := bothy.Query[string](c, "select title from tasks where person = :me")
+```
+
+SQL on a table with an [owner](authorization.md#sql-on-owned-tables) must have it.
 
 ## Transactions
 

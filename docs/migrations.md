@@ -3,6 +3,7 @@
 - [Introduction](#introduction)
 - [Automatic Changes](#automatic-changes)
     - [Renaming a Field](#renaming-a-field)
+    - [Adding an Owner](#adding-an-owner)
     - [Changing a Type](#changing-a-type)
 - [Writing Migrations](#writing-migrations)
 - [Before a Release](#before-a-release)
@@ -35,6 +36,16 @@ type Trip struct {
 ```
 
 The name in `was` is the column, not the Go field. Keep the tag until each copy of the app has started one time with it.
+
+### Adding an Owner
+
+If you add an [`owner`](authorization.md#owned-rows) field to a table that has rows, the old rows have no owner. No user can see them. The log shows a warning at each start. Set the owner with a migration:
+
+```go
+app.Migrate("owner of old trips", `
+	update trips set person = (select id from accounts where admin order by created limit 1)
+	where person is null or person = ''`)
+```
 
 ### Changing a Type
 

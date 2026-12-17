@@ -5,6 +5,8 @@
 - [Cross-Site Scripting](#cross-site-scripting)
     - [Content Security Policy](#content-security-policy)
 - [Cross-Site Requests](#cross-site-requests)
+- [Access to the Rows of Other Users](#access-to-the-rows-of-other-users)
+- [Changed Form Values](#changed-form-values)
 - [Passwords](#passwords)
 - [Rate Limits](#rate-limits)
 - [Private Data](#private-data)
@@ -43,6 +45,14 @@ Bothy sends a strict policy with each page. The browser runs scripts only from y
 
 A form on a different site cannot run an action. Bothy examines the `Sec-Fetch-Site` and `Origin` headers, and the cookie has `SameSite=Lax`. You do not add a token to a form.
 
+## Access to the Rows of Other Users
+
+A table with an [owner](authorization.md#owned-rows) shows each user only their own rows. Bothy refuses SQL on such a table, unless the SQL has `:me`.
+
+## Changed Form Values
+
+Bothy signs the values from [`Fix`](actions.md#fixed-values) and calculates [`computed`](reactive-forms.md#calculating-values) fields on the server. A user cannot change them in the form.
+
 ## Passwords
 
 Bothy keeps a hash (PBKDF2 with SHA-256, 600,000 rounds). The sign-in action permits 10 tries in a minute from one address.
@@ -66,7 +76,7 @@ This applies to a `bothy.Row`. It does not apply to your own structs or to `both
 
 ## What You Must Do
 
-- Check the owner of a row in each action. See [Checking One Row](authorization.md#checking-one-row).
+- Put `owner` on each table with private rows, and review each use of `:me` and `AllOwners`.
 - Use `AskHuman` for an action that deletes, pays, sends or publishes.
 - Set `BOTHY_HOSTS`, and use HTTPS.
 - Make backups. The database file is not encrypted.

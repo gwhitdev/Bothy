@@ -11,7 +11,7 @@
 (() => {
   const $$ = (s, root = document) => root.querySelectorAll(s);
   const still = matchMedia("(prefers-reduced-motion: reduce)");
-  let stream = null, streamID = "", latest = 0, busy = false, again = false, acting = 0;
+  let stream = null, streamID = "", reacting = false, latest = 0, busy = false, again = false, acting = 0;
 
   // ---- Requests ----
 
@@ -48,6 +48,7 @@
   const keyOf = n => n.nodeType === 1 ? n.getAttribute("data-key") || n.id || "" : "";
   // The browser or the user changes these. The server does not know the state.
   const own = (n, name) => (name === "open" && /^(DETAILS|DIALOG)$/.test(n.nodeName)) || name === "data-mine" ||
+    (name === "disabled" && n.closest("[data-show]")) || // showFields() sets it.
     (n.getAttribute("role") === "tab" && /^(aria-selected|tabindex)$/.test(name)) ||
     (n.getAttribute("role") === "tabpanel" && name === "hidden");
 
@@ -64,6 +65,8 @@
     }
     if (old.id === "toasts") return addToasts(now);
     if (old.hasAttribute("data-mine")) return; // A mounted script owns it.
+    // While the user types, only react() changes a result.
+    if (!reacting && old.hasAttribute("data-react") && now.hasAttribute("data-react") && dirty.has(old.closest("form"))) return;
     if (now.hasAttribute("data-empty") && old.hasAttribute("data-part")) {
       old.setAttribute("data-old", ""); // Show the old content until the new content comes.
       return;
@@ -124,18 +127,22 @@
       pick(t, tabs.find(x => x.ariaSelected === "true") || tabs[0]);
     }
     for (const p of $$("[data-part][data-empty],[data-part][data-old]")) loadPart(p);
+    showFields(document);
+    for (const f of $$("form[data-reacts]")) if (dirty.has(f)) react(f);
     runMounts();
     connect();
   }
 
   async function loadPart(p) {
-    if (p.loading) return;
+    if (p.loading) { p.again = true; return; }
     p.loading = true;
+    p.again = false;
     const url = location.href;
     p.removeAttribute("data-old");
     try {
       const { res, text } = await load(url, { headers: { "Bothy-Part": p.dataset.part } });
       if (url !== location.href || !p.isConnected) return;
+      if (res.status === 404 && !p.hasAttribute("data-empty")) return refresh(); // The page is different now.
       if (!res.ok || res.redirected) throw 0;
       morph(p, new DOMParser().parseFromString(text, "text/html").body.firstElementChild);
     } catch {
@@ -147,8 +154,45 @@
       p.replaceChildren("This part did not load. ", again);
       p.ariaBusy = null;
       return;
-    } finally { p.loading = false; }
+    } finally {
+      p.loading = false;
+      if (p.again) loadPart(p);
+    }
     settle();
+  }
+
+  // ---- Forms that react ----
+
+  const dirty = new WeakSet(), reactions = new WeakMap();
+
+  // The CSS from the server hides a field. This function turns it off too, so
+  // that the browser does not check or send it.
+  function showFields(root) {
+    for (const f of $$("form [data-show]", root)) {
+      const off = getComputedStyle(f).display === "none";
+      for (const i of $$("input,select,textarea", f)) i.disabled = off;
+    }
+  }
+
+  // react sends the form, and the server calculates. Only the results change.
+  async function react(form) {
+    const turn = (reactions.get(form) || 0) + 1;
+    reactions.set(form, turn);
+    try {
+      const { res, text } = await load(form.getAttribute("action"), {
+        method: "POST", headers: { "Bothy-React": "1" }, body: new URLSearchParams(new FormData(form)),
+      });
+      if (!res.ok || turn !== reactions.get(form) || !form.isConnected) return;
+      const doc = new DOMParser().parseFromString(text, "text/html");
+      reacting = true;
+      for (const now of $$("[data-react]", doc)) {
+        const old = form.querySelector(`[data-field="${now.dataset.field}"]`);
+        if (!old) continue;
+        morph(old, now);
+        const [a, b] = [old.querySelector("select"), now.querySelector("select")];
+        if (a && b) a.value = b.value;
+      }
+    } catch { /* The server calculates again when the user saves. */ } finally { reacting = false; }
   }
 
   async function refresh() {
@@ -207,8 +251,13 @@
     stream?.close();
     stream = null; streamID = id;
     if (!tokens.length) return;
+    const from = [...$$("[data-live]")].filter(n => n.dataset.live);
     stream = new EventSource("/_bothy/live?" + tokens.map(t => "l=" + encodeURIComponent(t)).join("&"));
-    stream.addEventListener("change", refresh);
+    stream.addEventListener("change", e => {
+      const hit = e.data.split(",").map(i => from[i]);
+      if (hit.every(n => n?.isConnected && n.hasAttribute("data-part"))) hit.forEach(loadPart);
+      else refresh();
+    });
   }
 
   // ---- Messages ----
@@ -289,9 +338,17 @@
   });
 
   let typing;
+  const waits = new WeakMap();
   document.addEventListener("input", e => {
     const form = e.target.form;
-    if (!form?.hasAttribute("data-search")) return;
+    if (!form) return;
+    showFields(form);
+    if (form.hasAttribute("data-reacts")) {
+      dirty.add(form);
+      clearTimeout(waits.get(form));
+      waits.set(form, setTimeout(() => react(form), 250));
+    }
+    if (!form.hasAttribute("data-search")) return;
     clearTimeout(typing);
     typing = setTimeout(() => search(form), 250);
   });
@@ -311,6 +368,8 @@
     e.preventDefault();
     if (form.ariaBusy === "true") return;
     form.ariaBusy = "true";
+    clearTimeout(waits.get(form));
+    reactions.set(form, (reactions.get(form) || 0) + 1); // Ignore a late result.
     const turn = ++latest;
     acting++;
     try {
@@ -323,7 +382,9 @@
         form.closest("[popover]")?.hidePopover();
         if (res.redirected && res.url !== location.href) { history.pushState(null, "", res.url); scrollTo(0, 0); }
       }
+      dirty.delete(form);
       if (turn === latest) show(text); else refresh();
+      if (!res.ok) dirty.add(form);
       if (!res.ok) (document.querySelector("[aria-invalid=true]") || form.querySelector("button"))?.focus();
       else if (!document.activeElement || document.activeElement === document.body) document.getElementById("main").focus({ preventScroll: true });
     } catch (err) {

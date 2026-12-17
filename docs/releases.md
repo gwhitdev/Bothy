@@ -2,6 +2,8 @@
 
 - [Version Policy](#version-policy)
 - [Version 0](#version-0)
+    - [17 December 2026](#17-december-2026)
+    - [16 December 2026](#16-december-2026)
     - [Known Limits](#known-limits)
 
 ## Version Policy
@@ -12,7 +14,26 @@ Before you update an app, read this page and make a [backup](database.md#backups
 
 ## Version 0
 
-The first public version includes:
+The newest changes are first.
+
+### 17 December 2026
+
+New:
+
+- [owned rows](authorization.md#owned-rows), with the tag `owner`, `:me` in SQL and `c.AllOwners`
+- [reactive forms](reactive-forms.md), with `show`, `computed` and `React`
+- [templates](templates.md), with `app.Templates`, `app.View` and `c.View`
+- [parts](live-updates.md#parts) that update alone, with `c.Part`
+- `FormOnly()` for an action that only a form can use
+
+Changed:
+
+- Bothy signs the values from `Fix`. A `POST` to `/do/` without a signature from the page gets the status 409. Use `/api/` in scripts.
+- The table `tokens` of `AddAccounts` has an owner. SQL on it needs `:me`.
+
+### 16 December 2026
+
+The first public version:
 
 - actions that work as a form, a JSON API and an MCP tool
 - SQLite with automatic changes to tables

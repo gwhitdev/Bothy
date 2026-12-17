@@ -21,7 +21,7 @@ app.Files("/static/", embeddedFS)
 Public, SignedIn, Role("admin"), Allow("name", func(c *Ctx) bool)
 
 // Action options
-HumansOnly(), MachinesOnly(), ReadOnly(), AskHuman(func(c *Ctx, in In) string), Limit(n, period)
+HumansOnly(), FormOnly(), MachinesOnly(), ReadOnly(), AskHuman(func(c *Ctx, in In) string), Limit(n, period)
 
 // Sections and accounts
 bothy.Manage[T](app, "/trips", "Trips", "trips", policy) *Table[T]
@@ -40,10 +40,18 @@ bothy.Query[T](c, "select ...", args...) []T, bothy.One[T](c, "select ...", args
 c.Exec("update ...", args...) (int64, error)
 app.Migrate("unique name", "SQL script"), app.Do(func(c) error), app.Every(period, "name", func(c) error)
 
+// Forms that react: methods on the input struct
+func (x *In) React()                                // Sets the fields with computed:"".
+func (x *In) React(c *bothy.Ctx, f *bothy.Fields)   // Also: f.Options("field", []bothy.Choice)
+
+// Templates (html/template). Files in "parts/" are for all pages.
+app.Templates(files, "views"), c.View("page.html", data) (h.Node, error), app.View(path, title, policy, "page.html")
+// In a template: form, dialog, fix, fill, button, say, class, part, later, badge, time, ago, user, param, query, node
+
 // Request
 c.User, c.Machine, c.Param("id"), c.Query("q"), c.GoTo("/path"), c.SignIn(userID), c.SignOut()
 c.Form("action", Fix("field", v), Fill("field", v), Choices("field", list), Say("Text"), Button("Text"), FormClass("inline|second|danger"))
-c.Toast("Saved."), c.Title("Text"), c.Show("Title", node), c.Later("part_name", func() h.Node), c.After(func())
+c.Toast("Saved."), c.Title("Text"), c.Show("Title", node), c.Part("name", func() h.Node), c.Later("name", func() h.Node), c.AllOwners(func()), c.After(func())
 
 // Errors that the caller can read. All other errors stay in the log.
 Fail(404, "This note does not exist."), FieldError("name", "This name is in use.")
@@ -62,12 +70,17 @@ Tags: `name`, `label`, `help`, `optional`, `min`, `max`, `options:"a|b"`, `patte
 For text, `min` and `max` count characters.
 Kinds for text: `text`, `long`, `email`, `url`, `date`, `secret`.
 
-Table tags: `unique`, `unique:"nocase"`, `index`, `ref:"table"`, `ref:"table cascade"`, `was:"old_name"`, `private`.
+Form tags: `show:"field=value"`, `show:"field=a|b"`, `computed:""`.
+
+Table tags: `owner`, `unique`, `unique:"nocase"`, `index`, `ref:"table"`, `ref:"table cascade"`, `was:"old_name"`, `private`.
 A table field can have any type that works with `encoding/json`. Dates from a form are text, such as "2026-12-31".
 
 ## Rules
 
-- `Fix` hides a field. It does not protect it. Check in the action that the user owns the item.
+- If rows belong to a user, put `owner:""` on a text field of the table. Do not write your own filter for it.
+- `Fix` is signed in a form, but the API can send a different value. Use `owner` or `FormOnly()` to protect an item.
+- SQL on a table with an owner must limit that table with `:me`. Use `c.AllOwners` only on a page for admins.
+- In `React`, accept empty fields. Do not divide by a field before you check it.
 - Give `c` to all table methods inside a request. Use `nil` only outside a request.
 - Change data only in an action, never in a page.
 - SQL must be a constant. Never try to go around this. Use `?` for values.

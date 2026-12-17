@@ -45,25 +45,20 @@ A user can sort only by a field that you put in `Sort` of a column.
 
 ## Private Rows
 
-Use `Filter` to show each user only their own rows:
+If the table has an [owner](authorization.md#owned-rows), the grid shows only the rows of the user. You do not write a filter.
+
+Use `Filter` for other conditions:
 
 ```go
-type Task struct {
-	Owner string `ref:"accounts cascade" private:""`
-	Title string `max:"120"`
-}
-
-func myTasks(c *bothy.Ctx, tasks *bothy.Table[Task]) h.Node {
-	return tasks.Grid(c, bothy.Grid[Task]{
-		Caption: "My tasks",
-		Filter:  "owner = ?",
-		Args:    []any{c.User.ID},
-		Columns: []bothy.Column[Task]{
-			{Title: "Task", Cell: func(t bothy.Row[Task]) any { return t.Data.Title }},
-		},
-	})
-}
+trips.Grid(c, bothy.Grid[Trip]{
+	Caption: "Booked trips",
+	Filter:  "status = ?",
+	Args:    []any{"Booked"},
+	Columns: []bothy.Column[Trip]{
+		{Title: "Name", Cell: func(t bothy.Row[Trip]) any { return t.Data.Name }},
+	},
+})
 ```
 
 > [!WARNING]
-> The filter hides rows on the page only. Each action must also check the owner. See [Authorization](authorization.md#checking-one-row).
+> `Filter` is not a protection. It hides rows on this page only.

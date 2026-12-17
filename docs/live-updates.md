@@ -3,6 +3,7 @@
 - [Introduction](#introduction)
 - [How It Works](#how-it-works)
 - [Keys](#keys)
+- [Parts](#parts)
 - [Slow Parts](#slow-parts)
 - [Limits](#limits)
 
@@ -28,6 +29,25 @@ h.Ul(h.Each(trips.All(c), func(t bothy.Row[Trip]) h.Node {
 }))
 ```
 
+## Parts
+
+Usually, the browser gets the full page again. `c.Part` makes an area that updates alone:
+
+```go
+app.Page("/overview", "Overview", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+	return h.Group(
+		h.H1("Trips: ", trips.Count(c, "1")),
+		c.Part("kit", func() h.Node { return h.P("Kit: ", kit.Count(c, "1")) }),
+	), nil
+})
+```
+
+If `kit` changes, the browser gets only this part. If `trips` changes, it gets the full page. Bothy finds the tables of each part, so you do not name them.
+
+Give each part a different name. A part cannot be inside a different part.
+
+The page function runs again for each part, but the other parts do not. Put the slow queries inside a part.
+
 ## Slow Parts
 
 Use `c.Later` for a part that takes time. The page shows immediately, with an empty shape in its position. The part loads after that.
@@ -43,8 +63,6 @@ app.Page("/report", "Report", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error)
 	), nil
 })
 ```
-
-The page function runs again for each part, so put the slow work inside the part.
 
 ## Limits
 

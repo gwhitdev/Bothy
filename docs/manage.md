@@ -82,6 +82,6 @@ app.Page("/", "Overview", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
 
 ## Limits
 
-All users that the policy permits can see and change all rows. If each user has private rows, use a [grid with a filter](grids.md#private-rows) and your own actions.
+All users that the policy permits can see and change all rows. If each user has private rows, put [`owner`](authorization.md#owned-rows) on a field. The section then shows each user only their own rows.
 
 The fields must have a type that a [form](validation.md#available-types) can show.

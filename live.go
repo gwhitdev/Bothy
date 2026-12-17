@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -29,8 +30,9 @@ type broker struct {
 	once    sync.Once
 }
 type sub struct {
-	topics map[string]bool
-	wake   chan struct{} // Holds one signal. More signals join it.
+	lists   [][]string    // The topics of the page and of each part.
+	changed map[int]bool  // The lists that changed. Use the lock of the broker.
+	wake    chan struct{} // Holds one signal. More signals join it.
 }
 
 func newBroker() *broker {
@@ -56,10 +58,13 @@ func (b *broker) publish(topic string) {
 	defer b.mu.Unlock()
 	b.version[topic]++
 	for s := range b.subs {
-		if s.topics[topic] {
-			select {
-			case s.wake <- struct{}{}:
-			default:
+		for i, list := range s.lists {
+			if slices.Contains(list, topic) {
+				s.changed[i] = true
+				select {
+				case s.wake <- struct{}{}:
+				default:
+				}
 			}
 		}
 	}
@@ -113,8 +118,7 @@ func (a *App) serveLive(w http.ResponseWriter, r *http.Request) {
 	// own token, with the topics and the version that it shows.
 	tokens := r.URL.Query()["l"]
 	user := a.sessionUser(r).ID
-	s := &sub{topics: map[string]bool{}, wake: make(chan struct{}, 1)}
-	var lists [][]string
+	s := &sub{changed: map[int]bool{}, wake: make(chan struct{}, 1)}
 	var sums []string
 	for _, tok := range tokens {
 		p := strings.Split(tok, "~")
@@ -125,11 +129,10 @@ func (a *App) serveLive(w http.ResponseWriter, r *http.Request) {
 		list := strings.Split(p[0], ",")
 		for i, t := range list {
 			list[i], _ = url.QueryUnescape(t)
-			s.topics[list[i]] = true
 		}
-		lists, sums = append(lists, list), append(sums, p[2])
+		s.lists, sums = append(s.lists, list), append(sums, p[2])
 	}
-	if len(lists) == 0 || len(lists) > 50 {
+	if len(s.lists) == 0 || len(s.lists) > 50 {
 		http.Error(w, "This live address is not valid.", 400)
 		return
 	}
@@ -142,13 +145,14 @@ func (a *App) serveLive(w http.ResponseWriter, r *http.Request) {
 	}
 	b.perIP[ip]++
 	b.subs[s] = true
-	stale := false
-	for i, list := range lists {
+	for i, list := range s.lists {
 		var sum uint64
 		for _, t := range list {
 			sum += b.start + b.version[t]
 		}
-		stale = stale || strconv.FormatUint(sum, 10) != sums[i]
+		if strconv.FormatUint(sum, 10) != sums[i] {
+			s.changed[i] = true
+		}
 	}
 	b.mu.Unlock()
 	defer func() {
@@ -172,24 +176,37 @@ func (a *App) serveLive(w http.ResponseWriter, r *http.Request) {
 		}
 		return rc.Flush() == nil
 	}
-	const change = "event: change\ndata: 1\n\n"
-	first := ": open\n\n"
-	if stale {
-		first = change
+	// The event has the positions of the tokens that changed, such as "0,2".
+	change := func() string {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		var n []string
+		for i := range s.lists {
+			if s.changed[i] {
+				n = append(n, strconv.Itoa(i))
+			}
+		}
+		clear(s.changed)
+		if n == nil {
+			return ": open\n\n"
+		}
+		return "event: change\ndata: " + strings.Join(n, ",") + "\n\n"
 	}
+	first := change()
 	if !send(first) {
 		return
 	}
 	beat := time.NewTicker(20 * time.Second)
 	defer beat.Stop()
 	for {
-		msg := change
+		msg := ""
 		select {
 		case <-r.Context().Done():
 			return
 		case <-b.done:
 			return
 		case <-s.wake:
+			msg = change()
 		case <-beat.C:
 			if a.sessionUser(r).ID != user { // Signed out, or deleted.
 				return

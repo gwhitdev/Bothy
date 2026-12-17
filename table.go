@@ -19,10 +19,11 @@ import (
 //
 // Give the Ctx to each method. Use nil only for code outside a request.
 type Table[T any] struct {
-	app                       *App
-	name                      string
-	cols                      []*column
-	sel, insert, update, list string
+	app                  *App
+	name                 string
+	cols                 []*column
+	owner                *column
+	insert, update, list string
 }
 
 // Row is one item in a Table. Its JSON is flat: id, created and the fields.
@@ -59,13 +60,13 @@ const (
 var timeType = reflect.TypeFor[time.Time]()
 
 type column struct {
-	name, label         string
-	index               int
-	kind                kind
-	unique, nocase, idx bool
-	ref                 string
-	cascade, private    bool
-	was                 string
+	name, label             string
+	index                   int
+	kind                    kind
+	unique, nocase, idx     bool
+	ref                     string
+	cascade, private, owner bool
+	was                     string
 }
 
 func kindOf(t reflect.Type) kind {
@@ -140,6 +141,12 @@ func columnsOf(where string, t reflect.Type) []*column {
 		x.nocase = how == "nocase"
 		_, x.idx = sf.Tag.Lookup("index")
 		_, x.private = sf.Tag.Lookup("private")
+		if _, x.owner = sf.Tag.Lookup("owner"); x.owner {
+			x.idx = true
+			if x.kind != kText {
+				panic("bothy: " + t.Name() + "." + sf.Name + ": the owner must be text, because it is the ID of a user")
+			}
+		}
 		if r := strings.Fields(sf.Tag.Get("ref")); len(r) > 0 {
 			x.ref, x.cascade = r[0], len(r) == 2 && r[1] == "cascade"
 			if x.kind != kText || len(r) > 1 && !x.cascade {
@@ -242,6 +249,10 @@ func (x *column) load(dst reflect.Value, v any) error {
 //	                  this row with that one
 //	was:"old_name"    renames a column and keeps its data
 //	private:""        keeps the field out of JSON
+//	owner:""          holds the ID of the user that the row belongs to
+//
+// In a request, a table with an owner shows only the rows of the user, and a
+// new row belongs to the user. Use Ctx.AllOwners for the rows of all users.
 //
 // A new field gets a new column. If you remove a field, the column and its data
 // stay. Open the table that a ref uses first.
@@ -258,7 +269,7 @@ func OpenTable[T any](a *App, name string) *Table[T] {
 		panic("bothy: table " + name + " has no fields")
 	}
 	for i, x := range cols {
-		if !actionName.MatchString(x.name) || x.name == "id" || x.name == "created" || findColumn(cols[:i], x.name) != nil {
+		if !actionName.MatchString(x.name) || x.name == "id" || x.name == "created" || x.name == "rowid" || findColumn(cols[:i], x.name) != nil {
 			panic("bothy: table " + name + " cannot have a field with the name " + x.name)
 		}
 		if x.ref != "" && !a.tables[x.ref] && x.ref != name {
@@ -270,14 +281,21 @@ func OpenTable[T any](a *App, name string) *Table[T] {
 		panic(fmt.Sprintf("bothy: cannot open table %s: %v", name, err))
 	}
 	var names, marks, sets []string
+	var owner *column
 	for _, x := range cols {
+		if x.owner {
+			if owner != nil {
+				panic("bothy: table " + name + " has two owners")
+			}
+			owner = x
+			a.owned[name] = x.name
+		}
 		names = append(names, fmt.Sprintf("%q", x.name))
 		marks = append(marks, "?")
 		sets = append(sets, fmt.Sprintf("%q=?", x.name))
 	}
 	list := strings.Join(names, ",")
-	return &Table[T]{app: a, name: name, cols: cols, list: list,
-		sel:    fmt.Sprintf("select id,created,%s from %q", list, name),
+	return &Table[T]{app: a, name: name, cols: cols, list: list, owner: owner,
 		insert: fmt.Sprintf("insert into %q(id,created,%s) values(?,?,%s)", name, list, strings.Join(marks, ",")),
 		update: fmt.Sprintf("update %q set %s where id=?", name, strings.Join(sets, ","))}
 }
@@ -358,9 +376,82 @@ func migrate(q *sqlite.Conn, name string, cols []*column) error {
 	return nil
 }
 
-func (t *Table[T]) rows(c *Ctx, sql string, args []any) ([]Row[T], error) {
+// from is the part of the SQL after "from". If the rows have an owner, it is a
+// subquery with only the rows of the user. The condition of the app applies to
+// its result, so no condition can reach the other rows.
+func (t *Table[T]) from(c *Ctx, args []any) (string, []any) {
+	if t.owner == nil || !c.isScoped() {
+		return fmt.Sprintf("%q", t.name), args
+	}
+	var me any // Without a user it is NULL, which is equal to nothing.
+	if c.User.ID != "" {
+		me = c.User.ID
+	}
+	return fmt.Sprintf("(select rowid, * from %[1]q where %[2]q = ?) as %[1]q", t.name, t.owner.name), append([]any{me}, args...)
+}
+
+// claim sets the owner of a row before it is written. In a request it is always
+// the user, so nobody can give a row to a different user.
+func (t *Table[T]) claim(c *Ctx, v *T) error {
+	if t.owner == nil {
+		return nil
+	}
+	f := reflect.ValueOf(v).Elem().Field(t.owner.index)
+	switch {
+	case c.isScoped() && c.User.ID == "":
+		return Fail(401, "Sign in first.")
+	case c.isScoped() || f.Len() == 0 && c != nil && c.r != nil:
+		f.SetString(c.User.ID)
+	}
+	if f.Len() == 0 {
+		return fmt.Errorf("a row of table %s must have an owner", t.name)
+	}
+	return nil
+}
+
+// checkLinks refuses a link to a row of a different user. SQLite checks only
+// that the row exists.
+func (t *Table[T]) checkLinks(c *Ctx, v, old *T) error {
+	if !c.isScoped() {
+		return nil
+	}
+	for _, x := range t.cols {
+		owner := t.app.owned[x.ref]
+		if x.ref == "" || owner == "" {
+			continue
+		}
+		id := reflect.ValueOf(v).Elem().Field(x.index).String()
+		if id == "" || old != nil && reflect.ValueOf(old).Elem().Field(x.index).String() == id {
+			continue
+		}
+		found := false
+		err := t.app.use(c, true, func(q *sqlite.Conn) error {
+			_, _, err := q.Run(fmt.Sprintf("select 1 from %q where id = ? and %q = :me", x.ref, owner), []any{id}, func(sqlite.Row) error { found = true; return nil })
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		if !found {
+			return FieldError(x.name, "This item does not exist.")
+		}
+	}
+	return nil
+}
+
+func (t *Table[T]) prepare(c *Ctx, v, old *T) error {
+	if err := t.claim(c, v); err != nil {
+		return err
+	}
+	return t.checkLinks(c, v, old)
+}
+
+func (t *Table[T]) rows(c *Ctx, tail string, args []any) ([]Row[T], error) {
 	out := []Row[T]{}
+	from, args := t.from(c, args)
+	sql := fmt.Sprintf("select id,created,%s from %s %s", t.list, from, tail)
 	err := t.app.use(c, false, func(q *sqlite.Conn) error {
+		q.Guard = t.app.guardSQL(c, t.name)
 		c.watch("table:" + t.name)
 		_, reads, err := q.Run(sql, args, func(r sqlite.Row) error {
 			row := Row[T]{ID: r.Value(0).(string), Created: time.UnixMicro(r.Value(1).(int64)).UTC()}
@@ -383,7 +474,7 @@ func (t *Table[T]) rows(c *Ctx, sql string, args []any) ([]Row[T], error) {
 
 // All returns all rows, oldest first.
 func (t *Table[T]) All(c *Ctx) []Row[T] {
-	out, err := t.rows(c, t.sel+" order by rowid", nil)
+	out, err := t.rows(c, "order by rowid", nil)
 	stopIf(err)
 	return out
 }
@@ -395,7 +486,7 @@ func (t *Table[T]) Where(c *Ctx, condition query, args ...any) []Row[T] {
 	if l := strings.ToLower(s); !strings.Contains(l, "order by") && !strings.Contains(l, "limit") {
 		s += " order by rowid"
 	}
-	out, err := t.rows(c, t.sel+" where "+s, args)
+	out, err := t.rows(c, "where "+s, args)
 	stopIf(err)
 	return out
 }
@@ -409,9 +500,11 @@ func (t *Table[T]) Count(c *Ctx, condition query, args ...any) int {
 
 func (t *Table[T]) count(c *Ctx, cond string, args []any) (int, error) {
 	n := 0
+	from, args := t.from(c, args)
 	err := t.app.use(c, false, func(q *sqlite.Conn) error {
+		q.Guard = t.app.guardSQL(c, t.name)
 		c.watch("table:" + t.name)
-		_, reads, err := q.Run(fmt.Sprintf("select count(*) from %q where %s", t.name, cond), args, func(r sqlite.Row) error {
+		_, reads, err := q.Run(fmt.Sprintf("select count(*) from %s where %s", from, cond), args, func(r sqlite.Row) error {
 			n = int(r.Value(0).(int64))
 			return nil
 		})
@@ -425,7 +518,7 @@ func (t *Table[T]) count(c *Ctx, cond string, args []any) (int, error) {
 
 // Get returns one row.
 func (t *Table[T]) Get(c *Ctx, id string) (Row[T], bool) {
-	out, err := t.rows(c, t.sel+" where id=?", []any{id})
+	out, err := t.rows(c, "where id=?", []any{id})
 	stopIf(err)
 	if len(out) == 0 {
 		return Row[T]{}, false
@@ -455,6 +548,12 @@ func (t *Table[T]) values(v T, args []any) ([]any, error) {
 
 // Add puts a new row in the table.
 func (t *Table[T]) Add(c *Ctx, v T) (Row[T], error) {
+	if c != nil && c.readOnly {
+		return Row[T]{}, t.app.use(c, true, nil)
+	}
+	if err := t.prepare(c, &v, nil); err != nil {
+		return Row[T]{}, err
+	}
 	r := Row[T]{ID: rand.Text(), Created: time.Now().UTC().Truncate(time.Microsecond), Data: v}
 	args, err := t.values(v, []any{r.ID, r.Created})
 	if err == nil {
@@ -471,7 +570,7 @@ func (t *Table[T]) Add(c *Ctx, v T) (Row[T], error) {
 func (t *Table[T]) Change(c *Ctx, id string, edit func(*T) error) (Row[T], error) {
 	var r Row[T]
 	fn := func(c *Ctx) error {
-		rows, err := t.rows(c, t.sel+" where id=?", []any{id})
+		rows, err := t.rows(c, "where id=?", []any{id})
 		if err != nil {
 			return err
 		}
@@ -479,7 +578,11 @@ func (t *Table[T]) Change(c *Ctx, id string, edit func(*T) error) (Row[T], error
 			return Fail(404, "This item does not exist.")
 		}
 		r = rows[0]
+		old := r.Data
 		if err := edit(&r.Data); err != nil {
+			return err
+		}
+		if err := t.prepare(c, &r.Data, &old); err != nil {
 			return err
 		}
 		args, err := t.values(r.Data, nil)
@@ -509,7 +612,7 @@ func (t *Table[T]) Change(c *Ctx, id string, edit func(*T) error) (Row[T], error
 func (t *Table[T]) Remove(c *Ctx, id string) (Row[T], error) {
 	var r Row[T]
 	fn := func(c *Ctx) error {
-		rows, err := t.rows(c, t.sel+" where id=?", []any{id})
+		rows, err := t.rows(c, "where id=?", []any{id})
 		if err != nil {
 			return err
 		}

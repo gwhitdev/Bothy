@@ -11,6 +11,8 @@
 
 Most apps need no JavaScript of their own. Bothy includes a small library that makes links, forms and searches change the page in place. If JavaScript is off, the browser loads full pages, and the app still works.
 
+For a form that calculates or shows fields, use a [reactive form](reactive-forms.md). It needs no JavaScript.
+
 ## Adding a Script
 
 Put your code in `app.Script`. In a larger app, read it from a file with `embed`.

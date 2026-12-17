@@ -61,4 +61,7 @@ func matchText(s string) string {
 > [!NOTE]
 > Do not give the text of the user to `match` without `matchText`. It is not a security problem, but a character such as `"` stops the query with an error.
 
+> [!WARNING]
+> A search index is a copy of the text. If the table has an [owner](authorization.md#owned-rows), the index does not know it. Add the owner as an `unindexed` column, and put `and owner = :me` in each search.
+
 The `*` finds the start of a word, so "wint" finds "winter".

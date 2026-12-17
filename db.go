@@ -180,7 +180,43 @@ func (a *App) use(c *Ctx, write bool, fn func(*sqlite.Conn) error) error {
 		}
 		c.tx = t
 	}
-	return fn(c.tx.conn)
+	q := c.tx.conn
+	q.Me, q.Guard = nil, nil
+	if c.User.ID != "" {
+		q.Me = c.User.ID
+	}
+	defer func() { q.Me, q.Guard = nil, nil }()
+	return fn(q)
+}
+
+// isScoped is true in a request, where a table with an owner shows only the
+// rows of the user.
+func (c *Ctx) isScoped() bool { return c != nil && c.r != nil && c.allOwners == 0 }
+
+// AllOwners turns off the owner check while fn runs. Use it only where the
+// policy permits the user to see the rows of all users.
+func (c *Ctx) AllOwners(fn func()) {
+	c.allOwners++
+	defer func() { c.allOwners-- }()
+	fn()
+}
+
+// guard refuses SQL on a table with an owner, unless the SQL uses :me. own is
+// a table that the caller limits in a different way.
+func (a *App) guardSQL(c *Ctx, own string) func(reads, writes []string, me bool) error {
+	if !c.isScoped() {
+		return nil
+	}
+	return func(reads, writes []string, me bool) error {
+		for _, list := range [][]string{reads, writes} {
+			for _, n := range list {
+				if a.owned[n] != "" && n != own && !me {
+					return fmt.Errorf("the SQL uses the table %s, and its rows have an owner. Add a condition such as %s = :me, or use c.AllOwners", n, a.owned[n])
+				}
+			}
+		}
+		return nil
+	}
 }
 
 // finish ends the transaction of the request, if there is one.
@@ -219,6 +255,9 @@ func try(err *error) {
 // time. Struct fields match columns by name: CreatedAt matches created_at.
 // The page becomes live for each table that the SQL uses. If the SQL fails,
 // the request stops and the caller gets an error.
+//
+// The parameter :me is the ID of the user. SQL that uses a table with an owner
+// must have it.
 func Query[T any](c *Ctx, sql query, args ...any) []T {
 	out, err := scan[T](c, string(sql), args)
 	stopIf(err)
@@ -244,6 +283,7 @@ func scan[T any](c *Ctx, sql string, args []any) ([]T, error) {
 	}
 	var order []*column
 	err := c.app.use(c, false, func(q *sqlite.Conn) error {
+		q.Guard = c.app.guardSQL(c, "")
 		_, reads, err := q.Run(sql, args, func(r sqlite.Row) error {
 			v := reflect.New(t).Elem()
 			if single {
@@ -286,6 +326,7 @@ func scan[T any](c *Ctx, sql string, args []any) ([]T, error) {
 func (c *Ctx) Exec(sql query, args ...any) (int64, error) {
 	var n int64
 	err := c.app.use(c, true, func(q *sqlite.Conn) (err error) {
+		q.Guard = c.app.guardSQL(c, "")
 		n, _, err = q.Run(string(sql), args, nil)
 		return err
 	})

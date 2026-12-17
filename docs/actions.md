@@ -4,6 +4,7 @@
 - [Defining Actions](#defining-actions)
 - [Showing Forms](#showing-forms)
     - [Form Options](#form-options)
+    - [Fixed Values](#fixed-values)
 - [Responses](#responses)
 - [Transactions](#transactions)
     - [Work After the Commit](#work-after-the-commit)
@@ -37,7 +38,7 @@ func addTripAction() {
 
 Write the description for people and for AI agents. An agent uses it to select the correct tool.
 
-The name must look like `add_trip`. The fields of the struct become the form and the [checks](validation.md).
+The name must look like `add_trip`. The fields of the struct become the form and the [checks](validation.md). A form can also [react](reactive-forms.md) while the user types.
 
 ## Showing Forms
 
@@ -64,15 +65,19 @@ c.Form("pack_item",
 
 | Option | Use |
 |---|---|
-| `Fix(field, value)` | Set a field and hide it |
+| `Fix(field, value)` | Set a field and hide it. See [Fixed Values](#fixed-values) |
 | `Fill(field, value)` | Set the first value of a field |
 | `Choices(field, list)` | Make a field a list |
 | `Button(text)` | The text of the button |
 | `Say(text)` | A sentence above the button |
 | `FormClass(class)` | `inline`, `second` or `danger` |
 
+### Fixed Values
+
+Bothy signs each value from `Fix` for one user and one action. If somebody changes the value in the form, Bothy refuses it.
+
 > [!WARNING]
-> `Fix` hides a field, but it does not protect it. A user can send a different value. Check in the action that the user is permitted to change the item.
+> The signature protects the form only. A user can still call the action with a different ID, from a script or from the API. Use [owned rows](authorization.md#owned-rows), or add `FormOnly()` to the action.
 
 ## Responses
 
@@ -133,6 +138,7 @@ bothy.Action(app, "count_trips", "Count the trips.", bothy.SignedIn,
 |---|---|
 | `ReadOnly()` | The action cannot change data, and it does not wait for the writer |
 | `HumansOnly()` | No API and no MCP tool |
+| `FormOnly()` | Only a form that the app showed. No API, no MCP tool and no script |
 | `MachinesOnly()` | No form |
 | `Limit(n, period)` | The number of calls for each user or address |
 | `AskHuman(explain)` | A person must approve each call from a program |

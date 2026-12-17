@@ -23,6 +23,7 @@ A Bothy app has no configuration file. `bothy.New` reads its settings from the e
 | `BOTHY_HOSTS` | The host names that the app answers to, with commas | |
 | `BOTHY_SECRET` | The key that signs sessions, 32 characters or more | Made on the first start |
 | `BOTHY_PROXY` | Set it to `1` behind a proxy | |
+| `BOTHY_DEV` | Set it to `1` to read [templates](templates.md#changing-templates-while-you-work) again for each page | |
 
 ### Host Names
 
@@ -70,6 +71,7 @@ app.Start = func() { fmt.Println("Runs one time, before the first request") }
 | `Nav` | More content for the header |
 | `Style` | CSS after the base style |
 | `Script` | [JavaScript](javascript.md) for the app |
+| `Funcs` | Functions for [templates](templates.md#your-own-functions) |
 | `SignInPath` | The page for people who are not signed in |
 | `Users`, `Tokens` | [Authentication](authentication.md#custom-authentication) |
 | `Start` | Code that runs before the first request |

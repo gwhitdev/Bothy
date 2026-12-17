@@ -2,6 +2,7 @@
 package main
 
 import (
+	"fmt"
 	"time"
 
 	"bothy"
@@ -13,16 +14,35 @@ type Booking struct {
 	Guest  string `max:"60" help:"The name on the booking."`
 	Email  string `kind:"email"`
 	Nights int    `min:"1" max:"14"`
-	Room   string `options:"Bunk room|Family room"`
+	Region string `options:"Snowdonia|Cairngorms"`
+	Hut    string `help:"The list depends on the region."`
 	Arrive string `kind:"date" label:"Arrival"`
 	Note   string `kind:"long" optional:""`
 	Dog    bool   `label:"We bring a dog"`
+	Breed  string `label:"Breed of the dog" show:"dog=true" max:"40"`
+	Price  string `computed:""`
+}
+
+var huts = map[string][]string{"Snowdonia": {"Dulyn", "Cae Amos"}, "Cairngorms": {"Corrour", "Hutchison"}}
+
+// React runs while the guest types, and again on save.
+func (b *Booking) React(c *bothy.Ctx, f *bothy.Fields) {
+	var list []bothy.Choice
+	for _, n := range huts[b.Region] {
+		list = append(list, bothy.Choice{Value: n, Label: n})
+	}
+	f.Options("hut", list)
+	price := 12 * b.Nights
+	if b.Dog {
+		price += 5
+	}
+	b.Price = fmt.Sprintf("£%d", price)
 }
 
 func main() {
 	app := bothy.New("Gallery")
 	bothy.Action(app, "book", "Book a room.", bothy.Public, func(c *bothy.Ctx, in Booking) (Booking, error) {
-		c.Toast("Booked for " + in.Guest + ".")
+		c.Toast("Booked for " + in.Guest + ". The price is " + in.Price + ".")
 		return in, nil
 	})
 	app.Page("/", "Gallery", bothy.Public, func(c *bothy.Ctx) (h.Node, error) {

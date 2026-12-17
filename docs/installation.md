@@ -95,4 +95,4 @@ go mod edit -require bothy@v0.0.0 -replace bothy=../Bothy
 - [Actions](actions.md) is the most important page in this documentation.
 - [Managed Sections](manage.md) shows how one struct makes a full section of an app.
 
-The repository also has three examples: `trips`, `gallery` and `notes`. AI coding agents can read `AGENTS.md`.
+The repository also has four examples: `trips`, `timesheet`, `gallery` and `notes`. AI coding agents can read `AGENTS.md`.

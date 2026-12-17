@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -22,6 +23,8 @@ type action struct {
 	who                      Policy
 	fields                   []*field
 	in                       reflect.Type
+	reactors                 [][]int
+	formOnly                 bool
 	run                      func(c *Ctx, in any) (any, error)
 	humansOnly, machinesOnly bool
 	askHuman, reads          bool
@@ -35,6 +38,10 @@ type Option func(*action)
 
 // HumansOnly hides the action from the API and from MCP.
 func HumansOnly() Option { return func(a *action) { a.humansOnly = true } }
+
+// FormOnly accepts only a form that the app showed. The API, MCP and
+// bothy.do cannot use the action, so nobody can change a value from Fix.
+func FormOnly() Option { return func(a *action) { a.humansOnly, a.formOnly = true, true } }
 
 // MachinesOnly hides the action from forms.
 func MachinesOnly() Option { return func(a *action) { a.machinesOnly = true } }
@@ -79,6 +86,10 @@ func Action[In, Out any](a *App, name, about string, who Policy, run func(c *Ctx
 	t := reflect.TypeFor[In]()
 	act := &action{name: name, about: about, who: who, in: t, fields: fieldsOf(name, t),
 		run: func(c *Ctx, in any) (any, error) { return run(c, in.(In)) }}
+	act.reactors = reactorsOf(name, t)
+	if len(act.reactors) == 0 && slices.ContainsFunc(act.fields, func(f *field) bool { return f.Computed }) {
+		panic("bothy: " + name + " has a computed field, but " + t.Name() + " has no method React")
+	}
 	for _, o := range opts {
 		o(act)
 	}
@@ -126,7 +137,13 @@ func (a *App) do(c *Ctx, x *action, input func() (reflect.Value, error)) (any, e
 			return nil, Fail(429, "Too many tries. Wait, then try again.")
 		}
 	}
-	in, err := input()
+	in, err := func() (in reflect.Value, err error) {
+		defer try(&err)
+		if in, err = input(); err == nil {
+			err = x.finishInput(c, in)
+		}
+		return in, err
+	}()
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +197,7 @@ func (x *action) fromForm(v url.Values) (reflect.Value, error) {
 			return reflect.Value{}, Fail(400, "There is no field with the name "+k+".")
 		}
 	}
-	return parse(x.fields, x.in, func(n string) (any, bool) {
+	return parse(x.fields, x.in, false, func(n string) (any, bool) {
 		if !v.Has(n) || v.Get(n) == "" {
 			return nil, false
 		}
@@ -206,7 +223,7 @@ func (x *action) fromJSON(b []byte) (reflect.Value, error) {
 			return reflect.Value{}, &Problem{Status: 422, Message: "Correct the input.", Fields: map[string]string{k: "There is no field with this name."}}
 		}
 	}
-	return parse(x.fields, x.in, func(n string) (any, bool) { v, ok := m[n]; return v, ok && v != nil })
+	return parse(x.fields, x.in, true, func(n string) (any, bool) { v, ok := m[n]; return v, ok && v != nil })
 }
 
 // serveForm runs an action for a person. If the input is not correct, it shows
@@ -231,7 +248,21 @@ func (a *App) serveForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	from := localPath(r.PostForm.Get("_from"))
-	_, err := a.do(c, x, func() (reflect.Value, error) { return x.fromForm(r.PostForm) })
+	if r.Header.Get("Bothy-React") != "" { // The user types. Nothing is saved.
+		if err := x.allowed(c); err != nil {
+			a.errorPage(c, err)
+			return
+		}
+		c.finish(false)
+		a.showForm(w, r, from, &formState{key: r.PostForm.Get("_form"), status: 200, values: r.PostForm, prob: &Problem{}, typing: true})
+		return
+	}
+	_, err := a.do(c, x, func() (reflect.Value, error) {
+		if err := c.checkFixed(x.name, r.PostForm); err != nil {
+			return reflect.Value{}, err
+		}
+		return x.fromForm(r.PostForm)
+	})
 	if err == nil {
 		if c.result != nil {
 			c.page = true
@@ -255,7 +286,11 @@ func (a *App) serveForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, a.SignInPath, http.StatusSeeOther)
 		return
 	}
-	st := &formState{key: r.PostForm.Get("_form"), status: p.Status, values: r.PostForm, prob: p}
+	a.showForm(w, r, from, &formState{key: r.PostForm.Get("_form"), status: p.Status, values: r.PostForm, prob: p})
+}
+
+// showForm shows the page of a form again, with the values that the user sent.
+func (a *App) showForm(w http.ResponseWriter, r *http.Request, from string, st *formState) {
 	r2 := r.Clone(context.WithValue(r.Context(), formKey{}, st))
 	r2.Method, r2.Body, r2.PostForm, r2.Form = "GET", http.NoBody, nil, nil
 	r2.URL, _ = url.Parse(from)
@@ -265,7 +300,7 @@ func (a *App) serveForm(w http.ResponseWriter, r *http.Request) {
 func (a *App) serveScript(c *Ctx) {
 	x := a.actions[c.r.PathValue("name")]
 	out, err := func() (any, error) {
-		if x == nil || x.machinesOnly {
+		if x == nil || x.machinesOnly || x.formOnly {
 			return nil, Fail(404, "This action does not exist.")
 		}
 		b, err := readJSON(c.r)
@@ -385,7 +420,9 @@ func (a *App) describe() any {
 	acts := []act{}
 	for _, x := range a.order {
 		callers := "all"
-		if x.humansOnly {
+		if x.formOnly {
+			callers = "form"
+		} else if x.humansOnly {
 			callers = "humans"
 		} else if x.machinesOnly {
 			callers = "machines"

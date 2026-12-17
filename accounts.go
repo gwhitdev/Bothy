@@ -22,7 +22,7 @@ type Account struct {
 
 // Token lets a program act for an account. The table has only the hash.
 type Token struct {
-	Account string `ref:"accounts cascade"`
+	Account string `owner:"" ref:"accounts cascade"`
 	Name    string
 	Hash    string    `unique:"" private:""`
 	Used    time.Time // Correct to one hour.
@@ -130,7 +130,7 @@ func AddAccounts(a *App) *Accounts {
 	}, HumansOnly(), Limit(10, time.Minute))
 	Action(a, "make_token", "Make an API token for a program.", SignedIn, func(c *Ctx, in tokenForm) (none, error) {
 		token, hash := NewToken()
-		_, err := x.Tokens.Add(c, Token{Account: c.User.ID, Name: in.Name, Hash: hash})
+		_, err := x.Tokens.Add(c, Token{Name: in.Name, Hash: hash})
 		c.Show("New token", h.Group(h.H1("Token for "+in.Name),
 			ui.Alert(ui.Warn, "Copy this token now", "It does not show again."),
 			h.Pre(h.Class("copy"), h.A("tabindex", "0"), h.A("aria-label", "Token"), token),
@@ -139,9 +139,6 @@ func AddAccounts(a *App) *Accounts {
 		return none{}, err
 	}, HumansOnly())
 	Action(a, "revoke_token", "Stop an API token.", SignedIn, func(c *Ctx, in onlyID) (none, error) {
-		if _, ok := x.Tokens.First(c, "id = ? and account = ?", in.ID, c.User.ID); !ok {
-			return none{}, Fail(404, "This token does not exist.")
-		}
 		_, err := x.Tokens.Remove(c, in.ID)
 		c.Toast("The token does not work now.")
 		return none{}, err
@@ -151,7 +148,7 @@ func AddAccounts(a *App) *Accounts {
 			h.Div(h.Class("columns"),
 				ui.Card("Password", c.Form("change_password")),
 				ui.Card("API tokens", h.P("A script or an AI agent uses a token to work in this app for you. The MCP address is ", h.Code("/mcp"), "."),
-					h.Ul(h.Class("list"), h.Each(x.Tokens.Where(c, "account = ?", c.User.ID), func(t Row[Token]) h.Node {
+					h.Ul(h.Class("list"), h.Each(x.Tokens.All(c), func(t Row[Token]) h.Node {
 						used := "Not used yet"
 						if !t.Data.Used.IsZero() {
 							used = "Used " + Ago(t.Data.Used)

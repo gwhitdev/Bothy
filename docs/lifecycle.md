@@ -41,7 +41,7 @@ A form, the API and MCP all use the same steps:
 1. Bothy finds the user, from a cookie for a person or from a token for a program.
 2. The policy runs.
 3. The rate limit of the action runs, if there is one.
-4. The [checks](validation.md) run on the input.
+4. The [checks](validation.md) run on the input, and [`React`](reactive-forms.md) calculates its values.
 5. If the action has `AskHuman` and a program called it, the request waits for a person.
 6. Your function runs in one transaction.
 7. If it returns no error, Bothy commits. If it returns an error or stops, all its changes go back.

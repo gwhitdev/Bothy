@@ -222,13 +222,14 @@ func address(s string) string {
 }
 
 var (
-	goToken = regexp.MustCompile(`(//[^\n]*)|("(?:\\.|[^"\\\n])*"|` + "`[^`]*`" + `)|\b(package|import|type|struct|func|return|if|else|for|range|defer|go|var|const|switch|case|default|nil|true|false|bool|string|int|int64|float64|error|any)\b`)
-	jsToken = regexp.MustCompile(`(//[^\n]*)|("(?:\\.|[^"\\\n])*"|` + "`[^`]*`" + `)|\b(const|let|await|return|try|catch|new|true|false|null)\b`)
-	shToken = regexp.MustCompile(`(?m)(^#[^\n]*|\s{2,}#[^\n]*)|("[^"\n]*"|'[^'\n]*')|^(go|git|cd|cp|curl|docker|mkdir)\b`)
+	goToken   = regexp.MustCompile(`(//[^\n]*)|("(?:\\.|[^"\\\n])*"|` + "`[^`]*`" + `)|\b(package|import|type|struct|func|return|if|else|for|range|defer|go|var|const|switch|case|default|nil|true|false|bool|string|int|int64|float64|error|any)\b`)
+	jsToken   = regexp.MustCompile(`(//[^\n]*)|("(?:\\.|[^"\\\n])*"|` + "`[^`]*`" + `)|\b(const|let|await|return|try|catch|new|true|false|null)\b`)
+	htmlToken = regexp.MustCompile(`(<!--.*?-->)|("[^"{}]*")|(\{\{.*?\}\})`)
+	shToken   = regexp.MustCompile(`(?m)(^#[^\n]*|\s{2,}#[^\n]*)|("[^"\n]*"|'[^'\n]*')|^(go|git|cd|cp|curl|docker|mkdir)\b`)
 )
 
 func highlight(lang, code string) h.Node {
-	re := map[string]*regexp.Regexp{"go": goToken, "js": jsToken, "json": jsToken, "sh": shToken}[lang]
+	re := map[string]*regexp.Regexp{"go": goToken, "js": jsToken, "json": jsToken, "sh": shToken, "html": htmlToken}[lang]
 	if re == nil {
 		return h.Group(code)
 	}

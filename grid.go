@@ -125,7 +125,7 @@ func (t *Table[T]) Grid(c *Ctx, g Grid[T]) h.Node {
 	pages := max(1, (total+g.PerPage-1)/g.PerPage)
 	page, _ := strconv.Atoi(q.Get(prefix + "page"))
 	page = min(max(page, 1), pages)
-	rows, err := t.rows(c, fmt.Sprintf("%s where %s order by %s limit %d offset %d", t.sel, cond, order, g.PerPage, (page-1)*g.PerPage), args)
+	rows, err := t.rows(c, fmt.Sprintf("where %s order by %s limit %d offset %d", cond, order, g.PerPage, (page-1)*g.PerPage), args)
 	stopIf(err)
 
 	var box h.Node
@@ -245,7 +245,7 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 	}
 	a.refs[table] = &refInfo{who: who, path: path,
 		choices: func(c *Ctx) []Choice {
-			rows, err := t.rows(c, fmt.Sprintf("%s order by %q collate nocase limit 500", t.sel, name), nil)
+			rows, err := t.rows(c, fmt.Sprintf("order by %q collate nocase limit 500", name), nil)
 			stopIf(err)
 			out := []Choice{}
 			for _, r := range rows {
@@ -297,7 +297,7 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 		if err != nil {
 			return foundRows[T]{}, err
 		}
-		rows, err := t.rows(c, fmt.Sprintf("%s where %s order by rowid limit 50 offset %d", t.sel, cond, 50*(max(in.Page, 1)-1)), args)
+		rows, err := t.rows(c, fmt.Sprintf("where %s order by rowid limit 50 offset %d", cond, 50*(max(in.Page, 1)-1)), args)
 		return foundRows[T]{rows, n, (n + 49) / 50}, err
 	}, ReadOnly(), MachinesOnly())
 
@@ -364,6 +364,9 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 		c.Title(label(r))
 		opts := []FormOption{Fix("id", r.ID), Button("Save changes")}
 		for _, f := range fields {
+			if f.Computed {
+				continue
+			}
 			opts = append(opts, Fill(f.Name, fmt.Sprint(reflect.ValueOf(r.Data).FieldByIndex(f.index).Interface())))
 		}
 		return h.Group(ui.Crumbs(ui.Crumb{Href: path, Text: title}, ui.Crumb{Text: label(r)}),

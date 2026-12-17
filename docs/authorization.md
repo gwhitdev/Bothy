@@ -4,7 +4,10 @@
 - [Policies](#policies)
     - [Writing Policies](#writing-policies)
 - [What a Policy Changes](#what-a-policy-changes)
-- [Checking One Row](#checking-one-row)
+- [Owned Rows](#owned-rows)
+    - [SQL on Owned Tables](#sql-on-owned-tables)
+    - [Rows of All Users](#rows-of-all-users)
+    - [Other Rules for a Row](#other-rules-for-a-row)
 - [Reviewing Policies](#reviewing-policies)
 
 ## Introduction
@@ -46,33 +49,87 @@ If a policy refuses a user:
 
 You do not write an `if` around each button.
 
-## Checking One Row
+## Owned Rows
 
-A policy does not see the input of an action. If a user can change only some rows, check that in the action:
+A policy says who can do an action. It does not say *which rows* they can use. For private rows, put `owner` on a field of the table:
 
 ```go
 type Task struct {
-	Owner string `ref:"accounts cascade"`
-	Title string
-	Done  bool
+	Person string `owner:"" ref:"accounts cascade"`
+	Title  string `max:"120"`
+	Done   bool
 }
 type TaskID struct{ ID string }
 
-func doneAction(tasks *bothy.Table[Task]) {
+func taskActions(tasks *bothy.Table[Task]) {
+	bothy.Action(app, "add_task", "Add a task.", bothy.SignedIn,
+		func(c *bothy.Ctx, in Task) (bothy.Row[Task], error) { return tasks.Add(c, in) })
+
 	bothy.Action(app, "finish_task", "Finish one of your tasks.", bothy.SignedIn,
 		func(c *bothy.Ctx, in TaskID) (bothy.Row[Task], error) {
-			if tasks.Count(c, "id = ? and owner = ?", in.ID, c.User.ID) == 0 {
-				return bothy.Row[Task]{}, bothy.Fail(404, "This task does not exist.")
-			}
 			return tasks.Change(c, in.ID, func(t *Task) error { t.Done = true; return nil })
 		})
 }
 ```
 
-Return 404, not 403. A 403 tells the user that the ID is real.
+You write no check. In a request, the table contains only the rows of the user:
+
+- `All`, `Where`, `Get`, `Count` and `Grid` show only those rows.
+- `Change` and `Remove` return 404 for the row of a different user.
+- `Add` sets the owner. A form or a script cannot set it.
+- A `ref` to an owned table accepts only a row of the same user.
+- If nobody is signed in, the table is empty.
+
+[Managed sections](manage.md), the API and AI agents get the same protection.
+
+### SQL on Owned Tables
+
+Bothy refuses SQL that uses an owned table without `:me`. The value of `:me` is the ID of the user.
+
+```go
+open := bothy.Query[int](c, "select count(*) from tasks where person = :me and done = ?", false)
+```
 
 > [!WARNING]
-> This is the check that people forget most. A user can change a hidden `id` field in the browser.
+> Bothy checks that `:me` is in the SQL. It cannot check that it is in the correct place. With a join, read the query again and make sure that it limits each owned table.
+
+### Rows of All Users
+
+An admin page can need all rows. Say so in the code, and give the page a strict policy:
+
+```go
+app.Page("/all-tasks", "All tasks", bothy.Role("admin"), func(c *bothy.Ctx) (h.Node, error) {
+	total := 0
+	c.AllOwners(func() {
+		total, _ = bothy.One[int](c, "select count(*) from tasks")
+	})
+	return h.P(total, " tasks"), nil
+})
+```
+
+To review an app, search its code for `AllOwners`.
+
+Code outside a request, such as a [job](scheduling.md) or a call with `nil`, sees all rows.
+
+### Other Rules for a Row
+
+If the rule is not "one owner", check it in the action:
+
+```go
+type Close struct{ ID string }
+
+func closeAction() {
+	bothy.Action(app, "close_trip", "Close a trip that you lead.", bothy.SignedIn,
+		func(c *bothy.Ctx, in Close) (bothy.Row[Trip], error) {
+			if bothy.Query[int](c, "select count(*) from leaders where trip = ? and person = ?", in.ID, c.User.ID)[0] == 0 {
+				return bothy.Row[Trip]{}, bothy.Fail(404, "This trip does not exist.")
+			}
+			return trips.Change(c, in.ID, func(t *Trip) error { t.Status = "Closed"; return nil })
+		})
+}
+```
+
+Return 404, not 403. A 403 tells the user that the ID is real.
 
 ## Reviewing Policies
 

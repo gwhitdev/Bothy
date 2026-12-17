@@ -30,6 +30,7 @@ myapp/
     main.go
     trips.go
     kit.go
+    views/          HTML templates
     static/
 ```
 

@@ -1,0 +1,19 @@
+<div class="head">
+	<h1>Timesheet</h1>
+	{{dialog "Add hours" "add_entry" (fill "day" .Today) (button "Save")}}
+</div>
+
+<dl class="stats">
+	<div><dt>Total for {{user.Name}}</dt><dd><strong>{{.Total}}</strong></dd></div>
+</dl>
+
+{{if .Entries}}
+<ul class="list">
+	{{range .Entries}}{{template "parts/entry.html" .}}{{end}}
+</ul>
+{{else}}
+<div class="empty">
+	<p><strong>No hours yet</strong></p>
+	<p>Add the hours that you worked today.</p>
+</div>
+{{end}}

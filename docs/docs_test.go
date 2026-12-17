@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"bothy"
 	"bothy/sqlite"
@@ -90,11 +91,12 @@ var prelude = map[string]string{
 	"Trip":  "type Trip struct { Name, Hut, Leaves, Status string }",
 	"Kit":   "type Kit struct { Item, Trip string; Weight int `name:\"weight_g\"`; Packed bool }",
 	"app":   "var app *bothy.App",
+	"files": "var files fs.FS",
 	"trips": "var trips *bothy.Table[Trip]",
 	"kit":   "var kit *bothy.Table[Kit]",
 }
 var imports = map[string]string{"bothy": "bothy", "h": "bothy/h", "ui": "bothy/ui", "fmt": "fmt", "os": "os", "io": "io", "http": "net/http",
-	"slog": "log/slog", "slices": "slices", "strings": "strings", "time": "time"}
+	"slog": "log/slog", "embed": "embed", "fs": "io/fs", "slices": "slices", "strings": "strings", "time": "time"}
 
 // TestSamples compiles each Go sample. A sample is a full program, some
 // declarations, some statements or one expression.
@@ -119,6 +121,10 @@ func TestSamples(t *testing.T) {
 				code = wrap(code)
 			}
 			os.MkdirAll(dir, 0o755)
+			if strings.Contains(code, "go:embed views") {
+				os.MkdirAll(filepath.Join(dir, "views"), 0o755)
+				os.WriteFile(filepath.Join(dir, "views", "a.html"), nil, 0o644)
+			}
 			os.WriteFile(filepath.Join(dir, file), []byte(code), 0o644)
 		}
 	}
@@ -161,7 +167,10 @@ func wrap(code string) string {
 			}
 		}
 	}
-	for _, d := range prelude {
+	for n, d := range prelude {
+		if n == "files" && strings.Contains(code, "var files ") {
+			continue
+		}
 		body += d + "\n"
 	}
 	head := "package main\n"
@@ -268,5 +277,27 @@ func TestSQLSamples(t *testing.T) {
 	}
 	if _, err := trips.Remove(nil, old.ID); err != nil || count("summer") != 0 {
 		t.Error("the search is old after a removal", err)
+	}
+}
+
+// TestTemplateSamples reads each HTML sample as a template of an app.
+func TestTemplateSamples(t *testing.T) {
+	app := bothy.NewWith(bothy.Config{DataDir: t.TempDir()})
+	defer app.Close()
+	app.Funcs = map[string]any{"kilograms": func(int) string { return "" }}
+	n := 0
+	for _, m := range regexp.MustCompile("(?s)```html\n(.*?)```").FindAllStringSubmatch(source(t, "templates"), -1) {
+		n++
+		func() {
+			defer func() {
+				if v := recover(); v != nil {
+					t.Errorf("%v in:\n%s", v, m[1])
+				}
+			}()
+			app.Templates(fstest.MapFS{"a.html": {Data: []byte(m[1])}}, ".")
+		}()
+	}
+	if n < 8 {
+		t.Error("only", n, "samples")
 	}
 }

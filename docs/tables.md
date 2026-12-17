@@ -43,6 +43,7 @@ A field `LeavesOn` becomes the column `leaves_on`. The tag `name` gives a differ
 | `ref:"trips"` | Holds the ID of a row in `trips` |
 | `ref:"trips cascade"` | Also removes this row with that one |
 | `was:"old_name"` | [Renames a column](migrations.md#renaming-a-field) |
+| `owner:""` | Holds the ID of the user. See [Owned Rows](authorization.md#owned-rows) |
 | `private:""` | Keeps the field out of JSON |
 | `name:"weight_g"` | The name of the column |
 
@@ -123,4 +124,4 @@ things := kit.Where(c, "trip = ?", id)
 Code outside a request has no `Ctx`. Give `nil` there, such as in `app.Users`. Each call is then its own transaction.
 
 > [!WARNING]
-> Inside a request, always give `c`. With `nil`, an action that has the writer waits for itself, and fails after five seconds.
+> Inside a request, always give `c`. With `nil`, there is no owner check, and an action that has the writer waits for itself and fails after five seconds.

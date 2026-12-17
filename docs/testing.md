@@ -4,6 +4,7 @@
 - [Preparing the App](#preparing-the-app)
 - [Writing Tests](#writing-tests)
 - [Testing as a User](#testing-as-a-user)
+- [Testing Forms](#testing-forms)
 - [What to Test](#what-to-test)
 
 ## Introduction
@@ -97,6 +98,12 @@ app.Tokens = func(token string) (bothy.User, bool) {
 ```
 
 Add the header `Authorization: Bearer isla` to the request. Test that a user without the role gets the status 403.
+
+## Testing Forms
+
+A form has a [signature](actions.md#fixed-values), so a test cannot send a form without it. Test the action with the API, which runs the same checks and the same function. Get the page to test its content.
+
+An action with `FormOnly()` has no API. Put its work in a Go function, and test that function.
 
 ## What to Test
 

@@ -45,12 +45,19 @@ type stmt struct {
 	vals  []C.bval
 	reads []string
 	write []string
+	me    []bool // For each parameter: is it :me?
 	busy  bool
 	free  bool // Prepared when the connection was not locked.
 }
 
 // Conn is one connection.
 type Conn struct {
+	// Me is the value of the parameter :me. The other parameters have no name.
+	Me any
+	// Guard can refuse a statement before it runs. It gets the tables that the
+	// statement reads and writes, and tells if the statement has :me.
+	Guard func(reads, writes []string, me bool) error
+
 	c     *C.bconn
 	cache map[string]*stmt
 }
@@ -146,6 +153,10 @@ func (c *Conn) prepare(sql string) (*stmt, int, error) {
 	if s.p != nil {
 		n := int(C.sqlite3_column_count(s.p))
 		s.vals = make([]C.bval, n)
+		for i := range int(C.sqlite3_bind_parameter_count(s.p)) {
+			name := C.sqlite3_bind_parameter_name(s.p, C.int(i+1))
+			s.me = append(s.me, name != nil && C.GoString(name) == ":me")
+		}
 		for i := range n {
 			s.cols = append(s.cols, C.GoString(C.sqlite3_column_name(s.p, C.int(i))))
 		}
@@ -240,10 +251,25 @@ func (c *Conn) Run(sql string, args []any, each func(Row) error) (int64, []strin
 			C.sqlite3_finalize(s.p)
 		}
 	}()
-	if want := int(C.sqlite3_bind_parameter_count(s.p)); want != len(args) {
+	want := 0
+	for _, me := range s.me {
+		if !me {
+			want++
+		}
+	}
+	if want != len(args) {
 		return 0, nil, fmt.Errorf("sqlite: the statement needs %d values, not %d", want, len(args))
 	}
-	for i, a := range args {
+	if c.Guard != nil {
+		if err := c.Guard(s.reads, s.write, want < len(s.me)); err != nil {
+			return 0, nil, err
+		}
+	}
+	for i, me := range s.me {
+		a := c.Me
+		if !me {
+			a, args = args[0], args[1:]
+		}
 		if err := c.bind(s.p, C.int(i+1), a); err != nil {
 			return 0, nil, err
 		}

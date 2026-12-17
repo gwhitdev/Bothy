@@ -29,6 +29,9 @@ type field struct {
 	index                   []int
 	ref                     string
 	typ                     reflect.Type
+	Computed                bool
+	showTag                 string
+	show                    *condition
 }
 
 const defaultMax = 1000 // The limit for text that has no max tag.
@@ -36,7 +39,7 @@ const defaultMax = 1000 // The limit for text that has no max tag.
 var (
 	tagKey    = regexp.MustCompile(`([A-Za-z_]+):"`)
 	knownTags = []string{"name", "label", "help", "optional", "min", "max", "options", "pattern", "kind", "inline",
-		"unique", "index", "ref", "was", "private", "json"}
+		"unique", "index", "ref", "was", "private", "json", "owner", "show", "computed"}
 	kinds = []string{"text", "long", "email", "url", "date", "secret"}
 )
 
@@ -52,6 +55,9 @@ func fieldsOf(action string, t reflect.Type) []*field {
 			panic(where + " must be an exported, named field")
 		}
 		checkTags(where, sf.Tag)
+		if _, ok := sf.Tag.Lookup("owner"); ok { // The table sets it.
+			continue
+		}
 		if _, ok := sf.Tag.Lookup("inline"); ok { // Use the fields of a struct.
 			for _, f := range fieldsOf(action, sf.Type) {
 				f.index = append([]int{i}, f.index...)
@@ -63,6 +69,8 @@ func fieldsOf(action string, t reflect.Type) []*field {
 			Kind: sf.Tag.Get("kind"), Pattern: sf.Tag.Get("pattern"), index: []int{i}, typ: sf.Type}
 		f.ref, _, _ = strings.Cut(sf.Tag.Get("ref"), " ")
 		_, f.Optional = sf.Tag.Lookup("optional")
+		_, f.Computed = sf.Tag.Lookup("computed")
+		f.showTag = sf.Tag.Get("show")
 		if f.Name == "" {
 			f.Name = snake(sf.Name)
 		}
@@ -120,6 +128,7 @@ func fieldsOf(action string, t reflect.Type) []*field {
 		}
 		out = append(out, f)
 	}
+	link(action, out)
 	return out
 }
 
@@ -150,7 +159,10 @@ func words(s string) string {
 
 // parse makes the input struct from a form. Every rule is checked here and
 // nowhere else, so forms, the API and MCP always agree.
-func parse(fields []*field, t reflect.Type, get func(name string) (val any, present bool)) (reflect.Value, error) {
+//
+// A hidden field gets no value. If strict is true, a value for it is an error,
+// because a program must know that the app ignores it.
+func parse(fields []*field, t reflect.Type, strict bool, get func(name string) (val any, present bool)) (reflect.Value, error) {
 	out := reflect.New(t).Elem()
 	bad := map[string]string{}
 	for _, f := range fields {
@@ -159,6 +171,12 @@ func parse(fields []*field, t reflect.Type, get func(name string) (val any, pres
 			if s, is := v.(string); is && s == "" && f.Kind != "bool" {
 				ok = false
 			}
+		}
+		if f.Computed {
+			if ok {
+				bad[f.Name] = "The app calculates this value. Do not send it."
+			}
+			continue
 		}
 		if !ok {
 			if !f.Optional {
@@ -169,6 +187,19 @@ func parse(fields []*field, t reflect.Type, get func(name string) (val any, pres
 		if msg := f.set(out.FieldByIndex(f.index), v); msg != "" {
 			bad[f.Name] = msg
 		}
+	}
+	var hidden []*field
+	for _, f := range fields {
+		if !f.visible(out) {
+			hidden = append(hidden, f)
+		}
+	}
+	for _, f := range hidden {
+		delete(bad, f.Name)
+		if v, ok := get(f.Name); strict && ok && v != "" && v != false {
+			bad[f.Name] = "This field applies only if " + f.show.on.Name + " is " + strings.Join(f.show.values, " or ") + "."
+		}
+		out.FieldByIndex(f.index).SetZero()
 	}
 	if len(bad) > 0 {
 		return out, &Problem{Status: 422, Message: "Correct the input.", Fields: bad}
@@ -289,8 +320,12 @@ func num2s(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) }
 
 func (f *field) schema() map[string]any {
 	s := map[string]any{"title": f.Label}
-	if f.Help != "" {
-		s["description"] = f.Help
+	about := f.Help
+	if f.show != nil {
+		about = strings.TrimSpace(about + " Use this field only if " + f.show.on.Name + " is " + strings.Join(f.show.values, " or ") + ".")
+	}
+	if about != "" {
+		s["description"] = about
 	}
 	lo, hi := "minimum", "maximum"
 	switch f.Kind {
@@ -325,8 +360,11 @@ func (f *field) schema() map[string]any {
 func schemaOf(fields []*field) map[string]any {
 	props, need := map[string]any{}, []string{}
 	for _, f := range fields {
+		if f.Computed {
+			continue
+		}
 		props[f.Name] = f.schema()
-		if !f.Optional {
+		if !f.Optional && f.show == nil {
 			need = append(need, f.Name)
 		}
 	}
@@ -336,11 +374,14 @@ func schemaOf(fields []*field) map[string]any {
 // Choice is one option of a list.
 type Choice struct{ Value, Label string }
 
-func (f *field) input(id, val, msg string, choices []Choice) h.Node {
+func (f *field) input(id, val, msg string, choices []Choice, reacts bool) h.Node {
 	for _, o := range f.Options {
 		choices = append(choices, Choice{o, o})
 	}
-	args := []any{h.ID(id), h.A("name", f.Name), h.On("required", !f.Optional)}
+	args := []any{h.ID(id), h.A("name", f.Name), h.On("required", !f.Optional && f.show == nil)}
+	if f.show != nil && !f.Optional { // A hidden field must not stop the form.
+		args = append(args, h.A("aria-required", "true"))
+	}
 	notes := []string{}
 	if f.Help != "" {
 		notes = append(notes, id+"-help")
@@ -362,7 +403,7 @@ func (f *field) input(id, val, msg string, choices []Choice) h.Node {
 	}
 	switch {
 	case choices != nil:
-		if f.Optional || val == "" {
+		if f.Optional || !slices.ContainsFunc(choices, func(o Choice) bool { return o.Value == val }) {
 			args = append(args, h.El("option", h.A("value", ""), "Select"))
 		}
 		for _, o := range choices {
@@ -401,7 +442,7 @@ func (f *field) input(id, val, msg string, choices []Choice) h.Node {
 		in = h.El("input", append(args, h.A("type", typ), h.A("value", val))...)
 	}
 	label := h.Label(h.A("for", id), f.Label, h.If(f.Optional && f.Kind != "bool", h.Span(h.Class("optional"), " optional")))
-	return h.Div(h.Class("field "+f.Kind), label, in,
+	return h.Div(h.Class("field "+f.Kind), h.A("data-field", f.Name), f.showMark(), h.On("data-react", reacts), label, in,
 		h.If(f.Help != "", h.P(h.Class("help"), h.ID(id+"-help"), f.Help)),
 		h.If(msg != "", h.P(h.ID(id+"-error"), h.Class("error"), h.A("role", "alert"), msg)))
 }

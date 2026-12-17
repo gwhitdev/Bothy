@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"bothy/h"
+	"bothy/sqlite"
 	"bothy/ui"
 )
 
@@ -66,6 +67,8 @@ type App struct {
 	Start func()
 	// Style is CSS that the app adds to the base style.
 	Style string
+	// Funcs adds functions for templates. Set it before you call Templates.
+	Funcs map[string]any
 	// Script is JavaScript that the app adds. Use bothy.mount in it.
 	Script string
 	Log    *slog.Logger
@@ -83,11 +86,14 @@ type App struct {
 	once      sync.Once
 	handler   http.Handler
 	lock      *os.File
+	hasRules  bool
+	views     *views
 	db        *database
 	jobs      []func()
 	ctx       context.Context
 	cancel    context.CancelFunc
 	refs      map[string]*refInfo
+	owned     map[string]string // The owner column of each table that has one.
 }
 
 type pageInfo struct {
@@ -149,7 +155,7 @@ func NewWith(cfg Config) *App {
 		panic("bothy: cannot make the data folder: " + err.Error())
 	}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
-	a.refs = map[string]*refInfo{}
+	a.refs, a.owned = map[string]*refInfo{}, map[string]string{}
 	a.lockData()
 	if cfg.Secret != "" {
 		a.secret = []byte(cfg.Secret)
@@ -258,7 +264,7 @@ func (a *App) page(path, title string, who Policy, view func(c *Ctx) (h.Node, er
 			a.errorPage(c, err)
 			return
 		}
-		if c.wantPart != "" {
+		if c.wantPart != "" || c.form != nil && c.form.typing {
 			a.writePart(c)
 			return
 		}
@@ -321,6 +327,7 @@ func (a *App) write(c *Ctx, status int, title string, body h.Node) {
 			h.El("title", title+" · "+a.cfg.Name),
 			h.El("link", h.A("rel", "icon"), h.Href("/_bothy/icon.svg")),
 			h.El("link", h.A("rel", "stylesheet"), h.Href("/_bothy/base.css")),
+			h.If(a.hasRules, h.El("link", h.A("rel", "stylesheet"), h.Href("/_bothy/forms.css"))),
 			h.If(a.Style != "", h.El("link", h.A("rel", "stylesheet"), h.Href("/_bothy/app.css"))),
 			h.El("script", h.A("src", "/_bothy/live.js"), h.On("defer", true)),
 			h.If(a.Script != "", h.El("script", h.A("src", "/_bothy/app.js"), h.On("defer", true)))),
@@ -384,6 +391,15 @@ func (a *App) Handler() http.Handler {
 }
 
 func (a *App) build() {
+	for table, owner := range a.owned {
+		var n any
+		if err := a.use(nil, false, func(q *sqlite.Conn) error {
+			_, _, err := q.Run(fmt.Sprintf("select count(*) from %q where coalesce(%q, '') = ''", table, owner), nil, func(r sqlite.Row) error { n = r.Value(0); return nil })
+			return err
+		}); err == nil && n != int64(0) {
+			a.Log.Warn("rows have no owner, so no user can see them", "table", table, "rows", n)
+		}
+	}
 	a.db.lock()
 	if a.hasAskHuman() {
 		if a.Users == nil {
@@ -405,6 +421,12 @@ func (a *App) build() {
 	a.mux.HandleFunc("GET /openapi.json", a.serveOpenAPI)
 	a.mux.HandleFunc("POST /mcp", a.serveMCP)
 	a.mux.HandleFunc("GET /_bothy/live", a.serveLive)
+	rules := ""
+	for _, x := range a.order {
+		rules += x.showRules()
+	}
+	a.hasRules = rules != ""
+	a.mux.HandleFunc("GET /_bothy/forms.css", asset("text/css; charset=utf-8", []byte(rules)))
 	a.mux.HandleFunc("GET /_bothy/app.js", asset("text/javascript; charset=utf-8", []byte(a.Script)))
 	a.mux.HandleFunc("GET /_bothy/app.css", asset("text/css; charset=utf-8", []byte(a.Style)))
 	for name, typ := range map[string]string{"base.css": "text/css; charset=utf-8", "live.js": "text/javascript; charset=utf-8", "icon.svg": "image/svg+xml", "font.woff2": "font/woff2"} {
