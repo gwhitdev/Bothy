@@ -521,3 +521,21 @@ func TestUnsafeURL(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenURL(t *testing.T) {
+	for _, c := range []struct {
+		cfg  Config
+		want string
+	}{
+		{Config{Addr: "127.0.0.1:8080"}, "http://127.0.0.1:8080"},
+		{Config{Addr: ":8080"}, "http://localhost:8080"},
+		{Config{Addr: "0.0.0.0:3000"}, "http://localhost:3000"},
+		{Config{Addr: "[::]:8080"}, "http://localhost:8080"},
+		{Config{Addr: ":8080", Hosts: []string{"trips.example.com"}}, "http://trips.example.com:8080"},
+		{Config{Addr: ":8080", Hosts: []string{"trips.example.com"}, TrustProxy: true}, "https://trips.example.com"},
+	} {
+		if got := (&App{cfg: c.cfg}).openURL(); got != c.want {
+			t.Errorf("%+v: got %s, want %s", c.cfg, got, c.want)
+		}
+	}
+}
