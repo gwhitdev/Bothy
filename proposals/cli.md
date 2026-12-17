@@ -53,7 +53,7 @@ These rules decide each command in this proposal.
 Run
   app                       Start the server.
   app dev                   Start the server and read templates again for each page.
-  app check [--empty]       Start the app on a copy of the data, then stop. Report the result.
+  app check                 Start the app on a copy of the data, then stop. Report the result.
   app describe              Print all pages, actions, tables, jobs and commands as JSON.
   app help [command]        Show help for all commands, or for one.
 
@@ -176,7 +176,9 @@ The new version starts correctly with this data.
 
 If a declaration is wrong, or old rows break a new `unique` rule, `check` shows the message and stops with code 1. The real data does not change.
 
-`--empty` starts the app with no data. This finds mistakes in declarations, as `describe` does now.
+`check` does not start the jobs. It runs `Start`, because `AddAccounts` and the first data need it. If your `Start` calls a different server, `check` calls it too. Keep such calls in jobs.
+
+To find mistakes in declarations without data, use `describe`. It already starts the app with an empty database. A second command for this would be a second place to keep correct.
 
 Use `check` in automatic checks before each deployment.
 
@@ -222,8 +224,8 @@ Exit codes: 0 if the app runs and the last run of each job is correct. 1 if a jo
 
 The current command stays. Two changes:
 
-- Without a file name, it writes `trips-2026-12-17-1530.db` in the current folder.
-- It still refuses to replace a file.
+- Without a file name, it writes `backups/trips-2026-12-17-1530.db` in the data folder. The data folder is the only folder that the app can surely write to. In the Docker image, the current folder is `/`, and the app cannot write there.
+- It still refuses to replace a file. With the time in the name, a new backup never has the name of an old one, so the `rm` step in `deploy/README.md` is not necessary.
 
 ### app restore
 
@@ -257,12 +259,14 @@ Values go after the query, for `?`:
 $ app sql "select name from trips where leaves > ?" 2027-01-01
 ```
 
-The database opens read-only, so `sql` cannot change data. To change data, use an action. This is the first rule.
+The connection has `pragma query_only`, so `sql` cannot change data. To change data, use an action. This is the first rule.
 
 This is the only place where SQL is not a constant. It is the operator who writes it, not a user of the app, and the connection cannot write.
 
+Columns with `private`, such as password hashes, read as `null`, also in a `where` clause. The authorizer in `sqlite/shim.c` already sees each column that a query reads. For `sql`, it returns `SQLITE_IGNORE` for a private column, so SQLite gives `null`. This is also true in a join, a view or `select *`. The output says which columns it hid. To see them, write `--private`, a name that a reviewer can find in a script.
+
 > [!WARNING]
-> `sql` can read all rows of all owners, and the columns with `private`, such as password hashes. It can do this because the data folder already gives this access. Do not give an agent the data folder if it must not see all data.
+> `sql` reads the rows of all owners. The data folder already gives this access, and the protection of `private` is against mistakes, not against the operator. Do not give an agent the data folder if it must not see all data.
 
 ### app tables
 
@@ -311,18 +315,20 @@ All sessions of admin are closed. Tokens still work.
 | `app people add name [--admin]` | Makes the account. Shows the password one time |
 | `app people reset name` | A new password. All sessions end. Tokens still work |
 | `app people admin name yes\|no` | Changes the role. Refuses to remove the last admin |
-| `app people remove name` | Removes the account. Its sessions and tokens stop |
+| `app people remove name` | Removes the account. Its sessions and tokens stop. Refuses to remove the last admin |
 | `app tokens [name]` | Each token: ID, person, program, last use. Never the token |
 | `app tokens make name program` | Makes a token for the person. Shows it one time |
 | `app tokens revoke id` | The token stops now |
 
-Each change writes a line to the log of the app, with the command and the user of the operating system. The account page shows "Made by the operator" for a token from `tokens make`.
+Each change writes a line to the log of the app, with the command and the user of the operating system.
+
+A token from `tokens make` must be easy to see. The `Token` struct gets a field `By`, with the value `operator` or empty. The account page shows "Made by the operator" for such a token. This is the one change to a table in this proposal.
 
 With `--json`, a new password or token is in `result`. An agent that reads it keeps it in its transcript. The help of the command says this.
 
 ## Use the App
 
-These commands go through the JSON API. They are a client, the same as `curl`, with a better door. They work for a copy of the app on a different computer: set `BOTHY_URL`.
+These commands go through the JSON API, as `curl` does. They also work for an app on a different computer: set `BOTHY_URL`.
 
 ### app actions
 
@@ -393,8 +399,21 @@ Trips runs at http://0.0.0.0:8080 (process 1, started 2 hours ago)
 ...
 $ docker compose exec app /app people reset admin
 New password for admin: ...
-$ docker compose exec app /app backup /data/copy.db
+$ docker compose exec app /app backup
+Copied to /data/backups/trips-2026-12-17-1530.db (18 MB).
+$ docker compose cp app:/data/backups/trips-2026-12-17-1530.db .
 ```
+
+`restore` needs the app to be stopped, and `exec` cannot reach a stopped container. Use `run`, which starts a new container with the same volume:
+
+```
+$ docker compose stop app
+$ docker compose cp trips-2026-12-16.db app:/data/backups/
+$ docker compose run --rm app restore /data/backups/trips-2026-12-16.db --yes
+$ docker compose start app
+```
+
+This replaces the `alpine` container and the `rm` and `chown` commands in `deploy/README.md`.
 
 ### An agent with a token
 
@@ -446,7 +465,7 @@ If the struct and the table are different (the binary is newer than the data), r
 | Principle | Test | Result |
 |---|---|---|
 | 1. Say it one time | If a field rule changes, how many places change? | One. `call --help`, the type conversion and the checks come from the struct |
-| 2. Safe by default | If a developer forgets this, is the app less safe? | No. The developer writes nothing. `sql` is read-only, `restore` makes a copy first, `backup` does not replace a file, there is no `--token` |
+| 2. Safe by default | If a developer forgets this, is the app less safe? | No. The developer writes nothing. `sql` is read-only and hides `private` columns unless you write `--private`. `restore` makes a copy first, `backup` does not replace a file, there is no `--token` |
 | 3. Fail at the start | Does a mistake wait until a user finds it? | Less than now. `check` runs the new version on the real data before the deployment |
 | 4. One door | Can one caller do what the policy refuses to another? | Not through `call`. The operator commands can, for accounts and tokens only, because the data folder already gives full access. The help says so |
 | 5. The server decides | Does the client check values? | No. It converts types only. The server checks |
@@ -475,6 +494,7 @@ If the struct and the table are different (the binary is newer than the data), r
 ## Limits
 
 - On Windows, `control.sock` and `SO_PEERCRED` are not available in the first version. Commands that write need the app to be stopped.
+- A Unix socket path can have 107 bytes or fewer. If the path of the data folder is longer, the app writes a warning at the start, and commands that write need the app to be stopped.
 - `restore` replaces all data. It cannot restore one table.
 - `call` cannot send a file. The API cannot accept one now.
 - A token from `tokens make` has no end date, as all tokens now. This is a gap in [principle 2](../docs/principles.md#where-bothy-is-not-there-yet). A fix for tokens also fixes this.
@@ -485,8 +505,8 @@ Each step is useful alone, and each one is one pull request.
 
 1. **Output rules and `help`.** `--json`, the exit codes, the mistakes with "Did you mean". Move `backup` and `describe` to the new rules. Add `dev`.
 2. **`check`.** It has the most value for the safety of data.
-3. **Read commands.** `status` (from the data folder only), `sql`, `tables`, `migrations`, `jobs`.
+3. **Read commands.** `status` (from the data folder only), `sql` with the change to the authorizer, `tables`, `migrations`, `jobs`.
 4. **`restore`.**
 5. **`actions`, `call`, `approvals`.** No change to the server.
-6. **The control socket**, then `people`, `tokens`, `jobs run` and the full `status`.
+6. **The control socket**, then `people`, `tokens` with the `By` field, `jobs run` and the full `status`.
 7. **Documentation.** A page `docs/commands.md` in the menu, and changes to `deployment.md`, `database.md`, `migrations.md`, `agents.md` and `deploy/README.md`.
