@@ -480,6 +480,14 @@ func TestTableManyWriters(t *testing.T) {
 	}
 }
 
+// A test can register Close in t.Cleanup and also call a helper that does the
+// same. The second call must not close the database again.
+func TestCloseTwice(t *testing.T) {
+	a := NewWith(Config{DataDir: t.TempDir()})
+	a.Close()
+	a.Close()
+}
+
 func TestMistakesStopTheStart(t *testing.T) {
 	a := NewWith(Config{DataDir: t.TempDir()})
 	defer a.Close()

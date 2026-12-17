@@ -84,6 +84,7 @@ type App struct {
 	limits    *limiter
 	approvals *approvals
 	once      sync.Once
+	closing   sync.Once
 	handler   http.Handler
 	lock      *os.File
 	hasRules  bool
@@ -208,11 +209,14 @@ func (c Config) lockWait() time.Duration {
 }
 
 // Close releases the data folder. Run does this for you. Tests need it.
+// A second call does nothing.
 func (a *App) Close() {
-	a.cancel()
-	a.broker.close()
-	a.db.close()
-	a.lock.Close()
+	a.closing.Do(func() {
+		a.cancel()
+		a.broker.close()
+		a.db.close()
+		a.lock.Close()
+	})
 }
 
 func loadSecret(path string) []byte {

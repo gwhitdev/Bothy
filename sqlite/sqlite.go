@@ -77,10 +77,15 @@ func (c *Conn) fail() error {
 	return &Error{int(C.sqlite3_extended_errcode(c.c.db)), C.GoString(C.sqlite3_errmsg(c.c.db))}
 }
 
-// Close closes the connection.
+// Close closes the connection. A second call does nothing.
 func (c *Conn) Close() error {
+	if c.c == nil {
+		return nil
+	}
 	c.forget()
-	if C.b_close(c.c) != 0 {
+	cc := c.c
+	c.c = nil
+	if C.b_close(cc) != 0 {
 		return fmt.Errorf("sqlite: cannot close")
 	}
 	return nil
