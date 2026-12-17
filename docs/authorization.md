@@ -139,4 +139,26 @@ Print each page and action with its policy:
 go run ./examples/trips describe
 ```
 
+Each page and action has `at`, the file and line that declared it. The part `files` lists the tables, actions, pages, migrations and jobs of each file, in the order of the declarations, with the policy of each one:
+
+```json
+"files": {
+  "examples/trips/kit.go": [
+    "41: table kit",
+    "42: action add_kit: signed-in",
+    "43: action pack_kit: signed-in",
+    "44: action remove_kit: signed-in",
+    "45: page /kit: signed-in",
+    "46: page /trips/{id}/kit: signed-in"
+  ],
+  "examples/trips/overview.go": [
+    "17: page /: signed-in"
+  ]
+}
+```
+
+`not_checked` lists each call in a template with a name that Bothy cannot check at the start. See [Templates](templates.md#checks-at-the-start).
+
+A declaration that comes from `Manage` or `AddAccounts` has the line of that call. `(bothy)` is for the parts that Bothy adds itself, such as the page for approvals.
+
 Read this list before each release.

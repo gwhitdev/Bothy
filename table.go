@@ -121,7 +121,7 @@ func columnsOf(where string, t reflect.Type) []*column {
 		return c
 	}
 	if t.Kind() != reflect.Struct {
-		panic("bothy: " + where + " needs a struct, not " + t.String())
+		mistake("bothy: " + where + " needs a struct, not " + t.String())
 	}
 	var out []*column
 	for i := range t.NumField() {
@@ -144,13 +144,13 @@ func columnsOf(where string, t reflect.Type) []*column {
 		if _, x.owner = sf.Tag.Lookup("owner"); x.owner {
 			x.idx = true
 			if x.kind != kText {
-				panic("bothy: " + t.Name() + "." + sf.Name + ": the owner must be text, because it is the ID of a user")
+				mistake("bothy: " + t.Name() + "." + sf.Name + ": the owner must be text, because it is the ID of a user")
 			}
 		}
 		if r := strings.Fields(sf.Tag.Get("ref")); len(r) > 0 {
 			x.ref, x.cascade = r[0], len(r) == 2 && r[1] == "cascade"
 			if x.kind != kText || len(r) > 1 && !x.cascade {
-				panic("bothy: " + t.Name() + "." + sf.Name + `: ref is for text, such as ref:"projects" or ref:"projects cascade"`)
+				mistake("bothy: " + t.Name() + "." + sf.Name + `: ref is for text, such as ref:"projects" or ref:"projects cascade"`)
 			}
 		}
 		out = append(out, x)
@@ -258,7 +258,7 @@ func (x *column) load(dst reflect.Value, v any) error {
 // stay. Open the table that a ref uses first.
 func OpenTable[T any](a *App, name string) *Table[T] {
 	if !actionName.MatchString(name) || strings.HasPrefix(name, "sqlite_") || a.tables[name] {
-		panic("bothy: bad table name, or the table is open: " + name)
+		mistake("bothy: bad table name, or the table is open: " + name)
 	}
 	typ := reflect.TypeFor[T]()
 	cols := columnsOf("table "+name, typ)
@@ -266,26 +266,27 @@ func OpenTable[T any](a *App, name string) *Table[T] {
 		checkTags("bothy: "+name+"."+typ.Field(i).Name, typ.Field(i).Tag)
 	}
 	if len(cols) == 0 {
-		panic("bothy: table " + name + " has no fields")
+		mistake("bothy: table " + name + " has no fields")
 	}
 	for i, x := range cols {
 		if !actionName.MatchString(x.name) || x.name == "id" || x.name == "created" || x.name == "rowid" || findColumn(cols[:i], x.name) != nil {
-			panic("bothy: table " + name + " cannot have a field with the name " + x.name)
+			mistake("bothy: table " + name + " cannot have a field with the name " + x.name)
 		}
 		if x.ref != "" && !a.tables[x.ref] && x.ref != name {
-			panic("bothy: " + name + "." + x.name + " uses the table " + x.ref + ". Open that table first.")
+			mistake("bothy: " + name + "." + x.name + " uses the table " + x.ref + ". Open that table first.")
 		}
 	}
 	a.tables[name] = true
+	a.declare(callerLine(), "table "+name)
 	if err := a.use(nil, true, func(q *sqlite.Conn) error { return migrate(q, name, cols) }); err != nil {
-		panic(fmt.Sprintf("bothy: cannot open table %s: %v", name, err))
+		mistake(fmt.Sprintf("bothy: cannot open table %s: %v", name, err))
 	}
 	var names, marks, sets []string
 	var owner *column
 	for _, x := range cols {
 		if x.owner {
 			if owner != nil {
-				panic("bothy: table " + name + " has two owners")
+				mistake("bothy: table " + name + " has two owners")
 			}
 			owner = x
 			a.owned[name] = x.name
@@ -668,6 +669,7 @@ func (a *App) Do(fn func(c *Ctx) error) (err error) {
 // Every runs a job again and again while the app runs. Each run is one
 // transaction. A run never starts before the last one ends.
 func (a *App) Every(period time.Duration, name string, job func(c *Ctx) error) {
+	a.declare(callerLine(), "job "+name+": every "+period.String())
 	a.jobs = append(a.jobs, func() {
 		t := time.NewTicker(period)
 		defer t.Stop()
@@ -696,6 +698,56 @@ func (t *Table[T]) column(name string) *column {
 		return &column{name: "created", label: "Created", kind: kTime}
 	}
 	return findColumn(t.cols, name)
+}
+
+// Choices lets a field with ref to this table show a list of the rows in a
+// form, and the label of a row in place of its ID in the grid of Manage. The
+// label is the first text field that is not private.
+//
+// who limits the users who see the list and the labels. A user who is not
+// permitted gets a box for an ID. show is the page for one row, and a label
+// links to it. Give nil if there is no such page. Manage calls Choices for its
+// table.
+//
+// A form for a field with ref to a table without Choices stops the app at the
+// start, because a person cannot type the ID of a row.
+func (t *Table[T]) Choices(who Policy, show *RouteFor[RowRef]) {
+	a := t.app
+	who.mustBeSet("the choices of " + t.name)
+	if a.refs[t.name] != nil {
+		mistake("bothy: table " + t.name + " has choices already. Manage gives them, so call Choices only for a table from OpenTable")
+	}
+	if a.handler != nil {
+		mistake("bothy: call Choices before the app starts")
+	}
+	name := t.titleColumn()
+	a.refs[t.name] = &refInfo{who: who, show: show,
+		choices: func(c *Ctx) []Choice {
+			rows, err := t.rows(c, fmt.Sprintf("order by %q collate nocase limit 500", name), nil)
+			stopIf(err)
+			out := []Choice{}
+			for _, r := range rows {
+				out = append(out, Choice{r.ID, t.rowLabel(r)})
+			}
+			return out
+		},
+		label: func(c *Ctx, id string) string {
+			if r, ok := t.Get(c, id); ok {
+				return t.rowLabel(r)
+			}
+			return id
+		}}
+}
+
+// rowLabel is the text that names a row: its first text field that is not
+// private, or its ID.
+func (t *Table[T]) rowLabel(r Row[T]) string {
+	if x := findColumn(t.cols, t.titleColumn()); x != nil {
+		if s := reflect.ValueOf(r.Data).Field(x.index).String(); s != "" {
+			return s
+		}
+	}
+	return r.ID
 }
 
 func (t *Table[T]) titleColumn() string {

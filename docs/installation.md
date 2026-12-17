@@ -52,7 +52,7 @@ func main() {
 	app := bothy.New("My App")
 	notes := bothy.OpenTable[Note](app, "notes")
 
-	bothy.Action(app, "add_note", "Add a note.", bothy.Public,
+	addNote := bothy.Action(app, "add_note", "Add a note.", bothy.Public,
 		func(c *bothy.Ctx, in Note) (bothy.Row[Note], error) {
 			return notes.Add(c, in)
 		})
@@ -63,7 +63,7 @@ func main() {
 			h.Ul(h.Each(notes.All(c), func(n bothy.Row[Note]) h.Node {
 				return h.Li(h.Key(n.ID), n.Data.Text)
 			})),
-			c.Form("add_note"),
+			c.Form(addNote),
 		), nil
 	})
 

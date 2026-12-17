@@ -44,7 +44,7 @@ app.Page("/hello", "Hello", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
 })
 ```
 
-`c.User.ID` is the ID of a row in the table `accounts`. Use it to link data to a user, with `ref:"accounts cascade"`. The result of `AddAccounts` has the tables `People` and `Tokens`.
+`c.User.ID` is the ID of a row in the table `accounts`. Use it to link data to a user, with `ref:"accounts cascade"`. The result of `AddAccounts` has the tables `People` and `Tokens`, and the handles `SignIn` and `SignOut`. Use a handle to show the form on your own page, such as `c.Form(accounts.SignOut)`.
 
 ## Sessions
 

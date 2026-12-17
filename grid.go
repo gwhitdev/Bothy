@@ -43,7 +43,7 @@ type Column[T any] struct {
 // Grid shows the table. Give it the fields of Grid that you need.
 func (t *Table[T]) Grid(c *Ctx, g Grid[T]) h.Node {
 	if g.Caption == "" || len(g.Columns) == 0 {
-		panic("bothy: a grid needs a Caption and Columns")
+		mistake("bothy: a grid needs a Caption and Columns")
 	}
 	if g.PerPage <= 0 {
 		g.PerPage = 20
@@ -85,7 +85,7 @@ func (t *Table[T]) Grid(c *Ctx, g Grid[T]) h.Node {
 		like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
 		for _, f := range g.Search {
 			if t.column(f) == nil {
-				panic("bothy: table " + t.name + " has no field " + f)
+				mistake("bothy: table " + t.name + " has no field " + f)
 			}
 			or = append(or, fmt.Sprintf(`%q like ? escape '\'`, f))
 			args = append(args, like)
@@ -97,7 +97,7 @@ func (t *Table[T]) Grid(c *Ctx, g Grid[T]) h.Node {
 	sort := g.Sort
 	for _, x := range g.Columns {
 		if x.Sort != "" && t.column(x.Sort) == nil {
-			panic("bothy: table " + t.name + " has no field " + x.Sort)
+			mistake("bothy: table " + t.name + " has no field " + x.Sort)
 		}
 		if s := q.Get(prefix + "sort"); x.Sort != "" && (s == x.Sort || s == "-"+x.Sort) {
 			sort = s
@@ -108,7 +108,7 @@ func (t *Table[T]) Grid(c *Ctx, g Grid[T]) h.Node {
 	if field != "" {
 		x := t.column(field)
 		if x == nil {
-			panic("bothy: table " + t.name + " has no field " + field)
+			mistake("bothy: table " + t.name + " has no field " + field)
 		}
 		order = fmt.Sprintf("%q", field)
 		if x.kind == kText {
@@ -190,9 +190,26 @@ func (t *Table[T]) Grid(c *Ctx, g Grid[T]) h.Node {
 }
 
 // refInfo lets a form show the rows of a linked table as a list.
+// checkRefs stops the app if a form has a field with ref to a table that gives
+// no choices. A person cannot type the ID of a row. A program can, so an
+// action with MachinesOnly needs no choices.
+func (a *App) checkRefs() {
+	for _, x := range a.order {
+		if x.machinesOnly {
+			continue
+		}
+		for _, f := range x.fields {
+			if f.ref != "" && !f.Computed && a.refs[f.ref] == nil {
+				mistakeAt(x.at, "bothy: "+x.name+"."+f.Name+" has ref to the table "+f.ref+", but that table gives no choices for a form. Call Choices on it, or make it with Manage")
+			}
+		}
+	}
+}
+
+// refInfo is what Table.Choices gives to a field with ref to the table.
 type refInfo struct {
 	who     Policy
-	path    string
+	show    *RouteFor[RowRef] // The page for one row. It can be nil.
 	choices func(c *Ctx) []Choice
 	label   func(c *Ctx, id string) string
 }
@@ -202,6 +219,19 @@ type changeOf[T any] struct {
 	Data T      `inline:""`
 }
 type onlyID struct {
+	ID string `max:"40"`
+}
+
+// Managed is the result of Manage: the table, and the handles of its pages.
+// It has all methods of Table, such as Count and Where.
+type Managed[T any] struct {
+	*Table[T]
+	List *Route            // The list, such as /trips.
+	Show *RouteFor[RowRef] // One item, such as /trips/{id}.
+}
+
+// RowRef is the parameter of a page for one row, such as /trips/{id}.
+type RowRef struct {
 	ID string `max:"40"`
 }
 type findRows struct {
@@ -221,7 +251,10 @@ type foundRows[T any] struct {
 //
 // For a type Project the actions are list_projects, add_project,
 // change_project and remove_project, when the table name is "projects".
-func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
+//
+// The result is the table, with the handles of the list and of the page for
+// one item. Use List in App.Menu, and Show to link to one item.
+func Manage[T any](a *App, path, title, table string, who Policy) *Managed[T] {
 	who.mustBeSet("section " + title)
 	t := OpenTable[T](a, table)
 	typ := reflect.TypeFor[T]()
@@ -229,37 +262,13 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 	noun := strings.ToLower(words(one))
 	fields := fieldsOf("add_"+one, typ)
 	name := t.titleColumn()
-	label := func(r Row[T]) string {
-		if x := findColumn(t.cols, name); x != nil {
-			if s := reflect.ValueOf(r.Data).Field(x.index).String(); s != "" {
-				return s
-			}
-		}
-		return r.ID
-	}
+	label := t.rowLabel
 	var search []string
 	for _, x := range t.cols {
 		if x.kind == kText && x.ref == "" && !x.private {
 			search = append(search, x.name)
 		}
 	}
-	a.refs[table] = &refInfo{who: who, path: path,
-		choices: func(c *Ctx) []Choice {
-			rows, err := t.rows(c, fmt.Sprintf("order by %q collate nocase limit 500", name), nil)
-			stopIf(err)
-			out := []Choice{}
-			for _, r := range rows {
-				out = append(out, Choice{r.ID, label(r)})
-			}
-			return out
-		},
-		label: func(c *Ctx, id string) string {
-			if r, ok := t.Get(c, id); ok {
-				return label(r)
-			}
-			return id
-		}}
-
 	// cell shows one value. It resolves a link if the user can see that table.
 	cell := func(c *Ctx, f *field, r Row[T]) any {
 		v := reflect.ValueOf(r.Data).FieldByIndex(f.index).Interface()
@@ -271,7 +280,10 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 			return "No"
 		case string:
 			if ref := a.refs[f.ref]; f.ref != "" && v != "" && ref != nil && ref.who.allows(c) {
-				return h.Link(h.Href(ref.path+"/"+v), ref.label(c, v))
+				if ref.show == nil {
+					return ref.label(c, v)
+				}
+				return ref.show.Link(c, RowRef{v}, ref.label(c, v))
 			}
 			if f.Options != nil && v != "" {
 				return ui.Badge(ui.Neutral, v)
@@ -301,14 +313,14 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 		return foundRows[T]{rows, n, (n + 49) / 50}, err
 	}, ReadOnly(), MachinesOnly())
 
-	Action(a, "add_"+one, "Add one "+noun+".", who, func(c *Ctx, in T) (Row[T], error) {
+	add := Action(a, "add_"+one, "Add one "+noun+".", who, func(c *Ctx, in T) (Row[T], error) {
 		r, err := t.Add(c, in)
 		if err == nil {
 			c.Toast("Added “" + label(r) + "”.")
 		}
 		return r, err
 	})
-	Action(a, "change_"+one, "Change one "+noun+". Send all fields. An optional field that you leave out becomes empty.", who,
+	change := Action(a, "change_"+one, "Change one "+noun+". Send all fields. An optional field that you leave out becomes empty.", who,
 		func(c *Ctx, in changeOf[T]) (Row[T], error) {
 			r, err := t.Change(c, in.ID, func(v *T) error { *v = in.Data; return nil })
 			if err == nil {
@@ -316,7 +328,7 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 			}
 			return r, err
 		})
-	Action(a, "remove_"+one, "Remove one "+noun+".", who, func(c *Ctx, in onlyID) (Row[T], error) {
+	remove := Action(a, "remove_"+one, "Remove one "+noun+".", who, func(c *Ctx, in onlyID) (Row[T], error) {
 		r, err := t.Remove(c, in.ID)
 		if err == nil {
 			c.Toast("Removed “" + label(r) + "”.")
@@ -331,7 +343,8 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 		return "Remove “" + label(r) + "” from " + strings.ToLower(title) + "."
 	}))
 
-	a.Page(path, title, who, func(c *Ctx) (h.Node, error) {
+	m := &Managed[T]{Table: t}
+	m.List = a.Page(path, title, who, func(c *Ctx) (h.Node, error) {
 		var cols []Column[T]
 		for _, f := range fields {
 			x := findColumn(t.cols, f.Name)
@@ -344,20 +357,20 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 			}
 			cols = append(cols, Column[T]{Title: f.Label, Sort: sort, Number: f.Kind == "integer" || f.Kind == "number", Cell: func(r Row[T]) any {
 				if f.Name == name {
-					return h.Link(h.Href(path+"/"+r.ID), label(r))
+					return m.Show.Link(c, RowRef{r.ID}, label(r))
 				}
 				return cell(c, f, r)
 			}})
 		}
 		if name == "id" {
-			cols = append([]Column[T]{{Title: "Item", Cell: func(r Row[T]) any { return h.Link(h.Href(path+"/"+r.ID), "Open") }}}, cols...)
+			cols = append([]Column[T]{{Title: "Item", Cell: func(r Row[T]) any { return m.Show.Link(c, RowRef{r.ID}, "Open") }}}, cols...)
 		}
-		return h.Group(ui.Head(title, c.DialogForm("Add "+noun, "add_"+one, FormClass("stack"))),
+		return h.Group(ui.Head(title, c.DialogForm("Add "+noun, add, FormClass("stack"))),
 			t.Grid(c, Grid[T]{Caption: title, Columns: cols, Search: search,
 				Empty: ui.Empty("No "+strings.ToLower(title)+" yet", "Use “Add "+noun+"” to make the first one.")})), nil
 	})
-	a.Page(path+"/{id}", title, who, func(c *Ctx) (h.Node, error) {
-		r, ok := t.Get(c, c.Param("id"))
+	m.Show = PageFor(a, path+"/{id}", title, who, func(c *Ctx, p RowRef) (h.Node, error) {
+		r, ok := t.Get(c, p.ID)
 		if !ok {
 			return nil, Fail(404, "This "+noun+" does not exist.")
 		}
@@ -370,11 +383,12 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 			opts = append(opts, Fill(f.Name, fmt.Sprint(reflect.ValueOf(r.Data).FieldByIndex(f.index).Interface())))
 		}
 		return h.Group(ui.Crumbs(ui.Crumb{Href: path, Text: title}, ui.Crumb{Text: label(r)}),
-			ui.Head(label(r), c.DialogForm("Remove", "remove_"+one, Fix("id", r.ID), Button("Remove "+noun), FormClass("danger"), Say("Remove “"+label(r)+"”? You cannot undo this."))),
-			ui.Card("", c.Form("change_"+one, opts...)),
+			ui.Head(label(r), c.DialogForm("Remove", remove, Fix("id", r.ID), Button("Remove "+noun), FormClass("danger"), Say("Remove “"+label(r)+"”? You cannot undo this."))),
+			ui.Card("", c.Form(change, opts...)),
 			h.P(h.Class("quiet"), "Added ", ui.Time(r.Created))), nil
 	})
-	return t
+	t.Choices(who, m.Show)
+	return m
 }
 
 // Ago is the time since t in words, such as "3 hours ago".

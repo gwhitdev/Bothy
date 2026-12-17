@@ -45,14 +45,14 @@ var (
 
 func fieldsOf(action string, t reflect.Type) []*field {
 	if t.Kind() != reflect.Struct {
-		panic("bothy: the input of " + action + " must be a struct")
+		mistake("bothy: the input of " + action + " must be a struct")
 	}
 	var out []*field
 	for i := range t.NumField() {
 		sf := t.Field(i)
 		where := "bothy: " + action + "." + sf.Name
 		if !sf.IsExported() || sf.Anonymous {
-			panic(where + " must be an exported, named field")
+			mistake(where + " must be an exported, named field")
 		}
 		checkTags(where, sf.Tag)
 		if _, ok := sf.Tag.Lookup("owner"); ok { // The table sets it.
@@ -75,11 +75,11 @@ func fieldsOf(action string, t reflect.Type) []*field {
 			f.Name = snake(sf.Name)
 		}
 		if !actionName.MatchString(f.Name) {
-			panic(where + " has a bad name: " + f.Name)
+			mistake(where + " has a bad name: " + f.Name)
 		}
 		for _, o := range out {
 			if o.Name == f.Name {
-				panic(where + " uses a name two times: " + f.Name)
+				mistake(where + " uses a name two times: " + f.Name)
 			}
 		}
 		if f.Label == "" {
@@ -89,7 +89,7 @@ func fieldsOf(action string, t reflect.Type) []*field {
 			if s, ok := sf.Tag.Lookup(tag); ok {
 				n, err := strconv.ParseFloat(s, 64)
 				if err != nil {
-					panic(where + " has a bad " + tag)
+					mistake(where + " has a bad " + tag)
 				}
 				*p = &n
 			}
@@ -103,7 +103,7 @@ func fieldsOf(action string, t reflect.Type) []*field {
 				f.Kind = "text"
 			}
 			if !slices.Contains(kinds, f.Kind) {
-				panic(where + " has an unknown kind: " + f.Kind)
+				mistake(where + " has an unknown kind: " + f.Kind)
 			}
 			if f.Max == nil {
 				n := float64(defaultMax)
@@ -114,7 +114,7 @@ func fieldsOf(action string, t reflect.Type) []*field {
 			}
 		case reflect.Bool, reflect.Int, reflect.Int64, reflect.Float64:
 			if f.Kind != "" || f.Options != nil || f.Pattern != "" {
-				panic(where + ": kind, options and pattern are for text only")
+				mistake(where + ": kind, options and pattern are for text only")
 			}
 			f.Kind = map[reflect.Kind]string{reflect.Bool: "bool", reflect.Float64: "number"}[sf.Type.Kind()]
 			if f.Kind == "" {
@@ -124,7 +124,7 @@ func fieldsOf(action string, t reflect.Type) []*field {
 				f.Optional = true
 			}
 		default:
-			panic(where + " has a type that is not supported: " + sf.Type.String())
+			mistake(where + " has a type that is not supported: " + sf.Type.String())
 		}
 		out = append(out, f)
 	}
@@ -135,7 +135,7 @@ func fieldsOf(action string, t reflect.Type) []*field {
 func checkTags(where string, tag reflect.StructTag) {
 	for _, m := range tagKey.FindAllStringSubmatch(string(tag), -1) {
 		if _, real := tag.Lookup(m[1]); real && !slices.Contains(knownTags, m[1]) {
-			panic(where + " has an unknown tag: " + m[1])
+			mistake(where + " has an unknown tag: " + m[1])
 		}
 	}
 }

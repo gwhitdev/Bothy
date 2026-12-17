@@ -341,6 +341,7 @@ func (c *Ctx) After(fn func()) { c.after = append(c.after, fn) }
 // a trigger or an FTS5 table. OpenTable makes normal tables for you. Do not
 // change a script that ran. Add a new one with a new name.
 func (a *App) Migrate(name string, script query) {
+	a.declare(callerLine(), "migration "+name)
 	err := a.use(nil, true, func(q *sqlite.Conn) error {
 		if err := q.Script(`create table if not exists _bothy_migrations(name text primary key, at integer not null) strict`); err != nil {
 			return err
@@ -352,7 +353,7 @@ func (a *App) Migrate(name string, script query) {
 		return q.Script(string(script))
 	})
 	if err != nil {
-		panic("bothy: migration " + name + ": " + err.Error())
+		mistake("bothy: migration " + name + ": " + err.Error())
 	}
 }
 

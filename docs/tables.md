@@ -9,6 +9,7 @@
 - [Deleting Rows](#deleting-rows)
 - [Unique Values](#unique-values)
 - [Relationships](#relationships)
+    - [Choices for a Form](#choices-for-a-form)
 - [Using Nil](#using-nil)
 
 ## Introduction
@@ -118,6 +119,26 @@ To read linked rows, use a condition or a [join](database.md#reading-rows):
 ```go
 things := kit.Where(c, "trip = ?", id)
 ```
+
+### Choices for a Form
+
+A form shows a field with `ref` as a list of the rows of the other table. The table must give the list with `Choices`. [`Manage`](manage.md) does this for its table. For a table from `OpenTable`, call it yourself:
+
+```go
+func openTrips(show *bothy.RouteFor[bothy.RowRef]) *bothy.Table[Trip] {
+	trips := bothy.OpenTable[Trip](app, "trips")
+	trips.Choices(bothy.SignedIn, show)
+	return trips
+}
+```
+
+- The policy limits who sees the list and the names. A user who is not permitted gets a box for an ID.
+- `show` is the page for one row, such as `/trips/{id}`. In the grid of `Manage`, the name links to it. Give `nil` if there is no such page.
+- The name of a row is its first text field that is not `private`.
+
+If a form has a field with `ref` to a table without `Choices`, the app does not start, because a person cannot type the ID of a row. An action with `MachinesOnly()` needs no choices, because a program can send the ID.
+
+The names in the list are data from the other table. Choose the policy of `Choices` as you would choose the policy of a page that shows them. `AddAccounts` does not call `Choices` on `People`, so the names of people stay private until you decide who can see them.
 
 ## Using Nil
 

@@ -14,8 +14,8 @@ type Trip struct {
 func main() {
 	app := bothy.New("Trips")
 	bothy.AddAccounts(app)
-	bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
-	app.Menu = []string{"/trips"}
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu(trips.List)
 	app.Run()
 }
 ```
@@ -53,7 +53,7 @@ go run ./docs
 You need Go 1.24 and a C compiler (`gcc` or `clang`). The first build compiles SQLite and takes about 30 seconds or more. Later builds are fast.
 
 ```sh
-go run ./examples/trips     # accounts, two linked tables, SQL, a chart
+go run ./examples/trips     # accounts, two linked tables, SQL, a chart, one file for each subject
 go run ./examples/timesheet # private rows, a form that reacts, HTML templates
 go run ./examples/gallery   # all UI parts
 go run ./examples/notes     # the smallest app
@@ -122,11 +122,13 @@ Write pages with Go functions or as HTML files:
 {{dialog "Add trip" "add_trip"}}
 ```
 
+Bothy checks the names in each template when the app starts, so `{{dialog "Add trip" "add_tirp"}}` stops the app with the file and the line.
+
 See [Templates](docs/templates.md).
 
 ## UI
 
-Package `ui`: Head, Card, Columns, Row, Stack, Stats, Facts, Badge, Alert, Empty, Dialog, Menu, Help, Tabs, Accordion, Crumbs, Pages, Progress, Bars, Skeleton, Avatar, Time, LinkButton. `table.Grid(c, ...)` makes a table with search, sort and pages. `c.DialogForm("Add trip", "add_trip")` puts a form in a dialog.
+Package `ui`: Head, Card, Columns, Row, Stack, Stats, Facts, Badge, Alert, Empty, Dialog, Menu, Help, Tabs, Accordion, Crumbs, Pages, Progress, Bars, Skeleton, Avatar, Time, LinkButton. `table.Grid(c, ...)` makes a table with search, sort and pages. `c.DialogForm("Add trip", addTrip)` puts a form in a dialog. `addTrip` is the handle that `bothy.Action` returns.
 
 The parts use native elements such as `<dialog>` and `popover`. They have light and dark colors, and they respect reduced motion. Change the look with CSS variables:
 

@@ -1,15 +1,14 @@
-// Trips: plan group trips to mountain huts. Two structs make most of the app.
+// Trips: plan group trips to mountain huts. It shows the shape of a larger
+// app: main.go is the map, and each subject has its own file.
+//
+//	main.go      the app, the subjects in order, the menu
+//	kit.go       one subject with its own actions and pages
+//	overview.go  a page that uses more than one subject
 package main
 
-import (
-	"fmt"
-	"time"
+import "bothy"
 
-	"bothy"
-	"bothy/h"
-	"bothy/ui"
-)
-
+// Trip needs no code of its own, so Manage makes its section.
 type Trip struct {
 	Name   string `max:"80" unique:"nocase"`
 	Hut    string `max:"80"`
@@ -18,58 +17,14 @@ type Trip struct {
 	Notes  string `kind:"long" optional:"" max:"2000"`
 }
 
-type Kit struct {
-	Item   string `max:"80"`
-	Trip   string `ref:"trips cascade"`
-	Weight int    `label:"Weight in grams" name:"weight_g" min:"1" max:"30000"`
-	Packed bool
-}
-
 func main() {
 	app := bothy.New("Trips")
 	bothy.AddAccounts(app)
-	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
-	kit := bothy.Manage[Kit](app, "/kit", "Kit", "kit", bothy.SignedIn)
-	app.Menu = []string{"/", "/trips", "/kit"}
 
-	app.Page("/", "Overview", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
-		type load struct {
-			Trip   string
-			Grams  int
-			Items  int
-			Packed int
-		}
-		loads := bothy.Query[load](c, `
-			select t.name as trip, sum(k.weight_g) as grams, count(*) as items, sum(k.packed) as packed
-			from kit k join trips t on t.id = k.trip
-			group by t.id order by grams desc limit 8`)
-		next, planned := trips.First(c, "leaves >= ? order by leaves limit 1", time.Now().Format(time.DateOnly))
-		total := kit.Count(c, "1")
-		if total == 0 && !planned {
-			return h.Group(ui.Head("Overview"), ui.Empty("No trips yet", "Add a trip, then add the kit that you will carry.",
-				ui.LinkButton("/trips", "Go to trips"))), nil
-		}
-		when := "No date"
-		if planned {
-			when = next.Data.Name + ", " + next.Data.Leaves
-		}
-		return h.Group(
-			ui.Head("Overview"),
-			ui.Stats(
-				ui.Stat{Name: "Trips", Value: fmt.Sprint(trips.Count(c, "status <> 'Complete'")), Note: "not complete"},
-				ui.Stat{Name: "Kit", Value: fmt.Sprint(total), Note: fmt.Sprintf("%d packed", kit.Count(c, "packed"))},
-			),
-			ui.Columns(
-				ui.Card("Next trip", h.P(when), h.Each(loads, func(l load) h.Node { return ui.Progress(l.Trip, l.Packed, l.Items) })),
-				ui.Card("", c.Later("weights", func() h.Node {
-					var bars []ui.Bar
-					for _, l := range loads {
-						bars = append(bars, ui.Bar{Name: l.Trip, Value: float64(l.Grams), Text: fmt.Sprintf("%.1f kg", float64(l.Grams)/1000)})
-					}
-					return ui.Bars("Weight for each trip", bars...)
-				})),
-			),
-		), nil
-	})
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	kit := addKit(app, trips)
+	home := addOverview(app, trips, kit)
+
+	app.Menu(home, trips.List, kit.List)
 	app.Run()
 }

@@ -41,14 +41,14 @@ func (b *Booking) React(c *bothy.Ctx, f *bothy.Fields) {
 
 func main() {
 	app := bothy.New("Gallery")
-	bothy.Action(app, "book", "Book a room.", bothy.Public, func(c *bothy.Ctx, in Booking) (Booking, error) {
+	book := bothy.Action(app, "book", "Book a room.", bothy.Public, func(c *bothy.Ctx, in Booking) (Booking, error) {
 		c.Toast("Booked for " + in.Guest + ". The price is " + in.Price + ".")
 		return in, nil
 	})
 	app.Page("/", "Gallery", bothy.Public, func(c *bothy.Ctx) (h.Node, error) {
 		return h.Group(
 			ui.Crumbs(ui.Crumb{Href: "/", Text: "Bothy"}, ui.Crumb{Text: "Gallery"}),
-			ui.Head("Gallery", c.DialogForm("Book a room", "book", bothy.Button("Book")),
+			ui.Head("Gallery", c.DialogForm("Book a room", book, bothy.Button("Book")),
 				ui.Menu("more", "More", h.Link(h.Href("#forms"), "Forms"), h.Link(h.Href("#lists"), "Lists"))),
 			ui.Stats(ui.Stat{Name: "Guests tonight", Value: "14", Note: "of 18 beds"}, ui.Stat{Name: "Firewood", Value: "3 days"}, ui.Stat{Name: "Snow", Value: "22 cm", Note: "at the door"}),
 			ui.Alert(ui.Info, "The path is open", h.P("The bridge repair is complete.")),
@@ -61,7 +61,7 @@ func main() {
 				ui.Card("Progress", ui.Progress("Roof repair", 7, 10)),
 				ui.Card("", ui.Bars("Guests by month", ui.Bar{Name: "May", Value: 41}, ui.Bar{Name: "June", Value: 86}, ui.Bar{Name: "July", Value: 124})),
 			),
-			h.Section(h.ID("forms"), ui.Card("Form", c.Form("book", bothy.Button("Book")))),
+			h.Section(h.ID("forms"), ui.Card("Form", c.Form(book, bothy.Button("Book")))),
 			h.Section(h.ID("lists"), ui.Tabs("info", "About the hut",
 				ui.Tab{Title: "Facts", Body: ui.Facts(ui.Pair{Name: "Height", Value: "640 m"}, ui.Pair{Name: "Water", Value: "Stream, 50 m east"}, ui.Pair{Name: "Page made", Value: ui.Time(time.Now())})},
 				ui.Tab{Title: "Rules", Body: ui.Accordion(ui.Fold{Title: "Fires", Body: h.P("Use only dead wood."), Open: true}, ui.Fold{Title: "Waste", Body: h.P("Carry all of it out.")})},

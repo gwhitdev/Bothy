@@ -61,11 +61,16 @@ func build(t *testing.T, dir string) *world {
 		return u, ok && s != id
 	}
 	a.SignInPath = "/in"
-	a.Page("/in", "In", Public, func(c *Ctx) (h.Node, error) { return c.Form("sign_in"), nil })
+	// The pages run after all declarations, so they can use handles that are
+	// assigned below.
+	var signIn *Act[byID, struct{}]
+	var addNoteAct *Act[addNote, Row[note]]
+	var removeNote *Act[byID, Row[note]]
+	a.Page("/in", "In", Public, func(c *Ctx) (h.Node, error) { return c.Form(signIn), nil })
 	a.Page("/", "Home", SignedIn, func(c *Ctx) (h.Node, error) {
 		return h.Group(h.Each(w.notes.All(c), func(r Row[note]) h.Node {
-			return h.P(r.Data.Text, c.Form("remove_note", Fix("id", r.ID)))
-		}), c.Form("add_note")), nil
+			return h.P(r.Data.Text, c.Form(removeNote, Fix("id", r.ID)))
+		}), c.Form(addNoteAct)), nil
 	})
 	a.Page("/admin", "Admin", Role("admin"), func(c *Ctx) (h.Node, error) { return h.P("secret area"), nil })
 	a.Page("/writes", "W", Public, func(c *Ctx) (h.Node, error) {
@@ -73,17 +78,17 @@ func build(t *testing.T, dir string) *world {
 		return nil, err
 	})
 	a.Page("/panic", "P", Public, func(c *Ctx) (h.Node, error) { panic("private detail") })
-	Action(a, "sign_in", "Sign in.", Public, func(c *Ctx, in byID) (struct{}, error) {
+	signIn = Action(a, "sign_in", "Sign in.", Public, func(c *Ctx, in byID) (struct{}, error) {
 		c.GoTo("/")
 		return struct{}{}, c.SignIn(in.ID)
 	}, HumansOnly())
-	Action(a, "add_note", "Add a note.", SignedIn, func(c *Ctx, in addNote) (Row[note], error) {
+	addNoteAct = Action(a, "add_note", "Add a note.", SignedIn, func(c *Ctx, in addNote) (Row[note], error) {
 		if in.Text == "boom" {
 			return Row[note]{}, errors.New("private detail")
 		}
 		return w.notes.Add(c, note{Text: in.Text})
 	})
-	Action(a, "remove_note", "Remove a note.", SignedIn, func(c *Ctx, in byID) (Row[note], error) { return w.notes.Remove(c, in.ID) },
+	removeNote = Action(a, "remove_note", "Remove a note.", SignedIn, func(c *Ctx, in byID) (Row[note], error) { return w.notes.Remove(c, in.ID) },
 		AskHuman(func(c *Ctx, in byID) string { r, _ := w.notes.Get(c, in.ID); return "Remove the note: " + r.Data.Text }))
 	Action(a, "sneaky", "Says that it reads, but writes.", SignedIn, func(c *Ctx, in struct{}) (Row[note], error) { return w.notes.Add(c, note{}) }, ReadOnly())
 	Action(a, "half", "Fails after a change.", SignedIn, func(c *Ctx, in struct{}) (int, error) {
