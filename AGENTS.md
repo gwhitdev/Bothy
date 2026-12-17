@@ -9,7 +9,7 @@ If you change Bothy itself, read `docs/principles.md` first. A new function must
 1. Can all permitted users see and change all rows? Then use `bothy.Manage[T]` and stop there.
 2. If not, write a struct for the data and call `bothy.OpenTable[T](app, "name")`.
 3. Declare each action with `bothy.Action`, and each page with `app.Page`. A path with `{name}` needs `bothy.PageFor` and a struct for the parameters. Give the page handles to `app.Menu`.
-4. Keep the handle that `bothy.Action` returns. Show the action with `c.Form(handle)` or `c.DialogForm("Button text", handle)`. In a template, use the name: `{{form "name"}}`.
+4. Keep the handle that `bothy.Action` returns. Show the action with `c.Form(handle)` or `c.DialogForm("Button text", handle)`. In a template, use the name: `{{form "name"}}`. Bothy checks the names in templates at the start.
 5. Run `go vet ./...` and `go run . describe`. Read the policies in the output. The part `files` lists each declaration with its file and line.
 
 ## Signatures
@@ -52,8 +52,10 @@ func (x *In) React()                                // Sets the fields with comp
 func (x *In) React(c *bothy.Ctx, f *bothy.Fields)   // Also: f.Options("field", []bothy.Choice)
 
 // Templates (html/template). Files in "parts/" are for all pages.
-app.Templates(files, "views"), c.View("page.html", data) (h.Node, error), app.View(path, title, policy, "page.html")
-// In a template: form, dialog, fix, fill, button, say, class, part, later, badge, time, ago, user, param, query, node
+app.Templates(files, "views"), app.Template("page.html") *Template, tpl.Show(c, data) (h.Node, error)
+app.View(path, title, policy, "page.html") *Route
+// In a template: form, dialog, fix, fill, button, say, class, part, later, badge, time, ago, user, href, param, query, node
+// {{href "/trips/{id}" .ID}} is the address of a page. Use it, not a path that you join.
 
 // Request
 c.User, c.Machine, c.Param("id"), c.Query("q"), c.GoTo("/path"), c.SignIn(userID), c.SignOut()

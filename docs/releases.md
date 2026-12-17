@@ -26,15 +26,19 @@ Changed:
 - `AddAccounts` returns the handles `SignIn` and `SignOut`.
 - `app.Page` returns a handle, `*bothy.Route`. A path with `{name}` needs [`bothy.PageFor`](pages.md#parameters) and a struct for the parameters. `app.Page` with braces stops the app at the start.
 - The field `app.Menu` is now a method that takes page handles: `app.Menu(home, trips.List)`. A path in the menu that does not exist was ignored. Now it does not compile.
+- `c.View(name, data)` is removed. Get a handle with `app.Template("trips.html")`, and call `Show(c, data)`. `app.View` returns the handle of its page.
+- Bothy checks the constant names in templates when the app starts: actions, fields of `fix` and `fill`, files, parts, paths of `href` and tones of `badge`. A mistake stops the app with the file, the line and the column.
 - `Manage` returns `*bothy.Managed[T]`. It has all methods of the table, and the handles `List` and `Show`. Where a function needs a `*bothy.Table[T]`, give it `.Table`.
 
 New:
 
+- `href` for templates: `{{href "/trips/{id}" .ID}}`.
+- `not_checked` in the output of `describe`: the calls in templates that Bothy cannot check.
 - `Href` and `Link` on a page handle. `Link` shows nothing if the user cannot open the page.
 
 - [owned rows](authorization.md#owned-rows), with the tag `owner`, `:me` in SQL and `c.AllOwners`
 - [reactive forms](reactive-forms.md), with `show`, `computed` and `React`
-- [templates](templates.md), with `app.Templates`, `app.View` and `c.View`
+- [templates](templates.md), with `app.Templates`, `app.Template` and `app.View`
 - [parts](live-updates.md#parts) that update alone, with `c.Part`
 - a page about [sharing services](services.md)
 - `FormOnly()` for an action that only a form can use

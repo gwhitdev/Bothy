@@ -360,7 +360,7 @@ It helps 1, 3 and 5. It costs 9 a little: two new words, and a handle type with 
 
 **4. What can we remove now that it exists?**
 - `c.Form(string)` and `c.DialogForm(label, string)`. Removed in step 2.
-- `c.View(string, data)` and the `Menu []string` field, after one release with both forms.
+- `c.View(string, data)` and the `Menu []string` field. Removed in steps 3 and 4.
 - `c.Param`. A page reads its parameters from the struct.
 - The panic in `c.Form` for a missing action, and its test.
 - The advice in the docs to build paths with `+` and to escape them.
@@ -386,7 +386,7 @@ Each step can be merged alone. Each step keeps the current API until the last st
 1. **Source lines.** Done. Record the caller in each declaration. Put the line in each error at the start, and group `describe` by file. No change to the API.
 2. **Handles for actions.** Done. `Action` returns `*Act[In, Out]`. `Form` and `DialogForm` accept only a handle. Templates keep the name of the action. Bothy is at version 0, so we changed the signature at once and did not keep the string form for a release. A signature that accepts `any` would hide what the function needs. `MachinesOnly` is not checked by the compiler. See the correction in [section 1](#1-declarations-return-handles).
 3. **Routes.** Done. `app.Page` returns `*Route`. Added `PageFor`, `RouteFor[P]`, `Href`, `Link` and `app.Menu(...)`. The field `Menu` is removed at once, not renamed for a release, for the same reason as in step 2. The typed menu needs the handle of the list from `Manage`, so `Manage` returns `*Managed[T]` in this step. `Managed[T]` embeds `*Table[T]`, not a field `Table`, so `trips.Count(...)` still works.
-4. **Templates.** Add `app.Template`, the check of the parse tree at the start, and `href`. Add "Not checked" to `describe`.
+4. **Templates.** Done. Added `app.Template`, the check of the parse tree at the start, `href`, and `not_checked` in `describe`. `c.View` is removed at once, as in steps 2 and 3. The check also covers the names of parts and the tones of `badge`, because they are constant names of the same kind.
 5. **Manage.** Done in step 3.
 6. **Docs and examples.** Rewrite `docs/structure.md` with the five parts. Move `examples/trips` and `examples/timesheet` to the new shape. Update `AGENTS.md`.
 7. **Remove.** Remove the string forms after one release, as in question 4.

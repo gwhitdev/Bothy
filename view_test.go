@@ -35,15 +35,14 @@ func TestTemplates(t *testing.T) {
 		"count.html": `<b>{{.}} things</b>`,
 		"about.html": `<p>Hello {{.User.Name}}, {{user.ID}}</p>{{form "private"}}`,
 		"wrong.html": `<p>start</p>{{.Missing}}`,
-		"lost.html":  `{{form "nothing"}}`,
 	}), ".")
 	Action(a, "sign_in", "Sign in.", Public, func(c *Ctx, in byID) (none, error) { c.GoTo("/about"); return none{}, c.SignIn(in.ID) }, HumansOnly())
 	Action(a, "add", "Add.", Public, func(c *Ctx, in addNote) (Row[note], error) { return n.Add(c, note{Text: in.Text}) })
 	Action(a, "private", "Private.", SignedIn, func(c *Ctx, in none) (int, error) { return 1, nil })
-	a.Page("/", "Home", Public, func(c *Ctx) (h.Node, error) { return c.View("home.html", n.All(c)) })
-	a.Page("/other", "Other", Public, func(c *Ctx) (h.Node, error) { return c.View("other.html", nil) })
-	a.Page("/wrong", "Wrong", Public, func(c *Ctx) (h.Node, error) { return c.View("wrong.html", struct{ A int }{1}) })
-	a.Page("/lost", "Lost", Public, func(c *Ctx) (h.Node, error) { return c.View("lost.html", nil) })
+	home, other, wrong := a.Template("home.html"), a.Template("other.html"), a.Template("wrong.html")
+	a.Page("/", "Home", Public, func(c *Ctx) (h.Node, error) { return home.Show(c, n.All(c)) })
+	a.Page("/other", "Other", Public, func(c *Ctx) (h.Node, error) { return other.Show(c, nil) })
+	a.Page("/wrong", "Wrong", Public, func(c *Ctx) (h.Node, error) { return wrong.Show(c, struct{ A int }{1}) })
 	a.View("/about", "About", Public, "about.html")
 	w.serve()
 
@@ -69,8 +68,6 @@ func TestTemplates(t *testing.T) {
 	if strings.Contains(b, "<p>start") || strings.Contains(b, "Missing") {
 		t.Error("a failed template shows a part of the page")
 	}
-	c, b = w.get(w.web, "/lost")
-	want(t, "unknown form", c, b, 500)
 	c, b = w.get(w.web, "/about")
 	if c != 200 || strings.Contains(b, "/do/private") {
 		t.Error("the policy does not apply in a template")
@@ -113,4 +110,5 @@ func TestTemplateMistakes(t *testing.T) {
 		stops(t, src, msg, func() { a.Templates(files(map[string]string{"v/a.html": src}), "v") })
 	}
 	stops(t, "page without a template", "no template", func() { a.View("/x", "X", Public, "b.html") })
+	stops(t, "handle without a template", "no template", func() { a.Template("b.html") })
 }

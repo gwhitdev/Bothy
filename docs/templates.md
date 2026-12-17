@@ -3,6 +3,7 @@
 - [Introduction](#introduction)
 - [Creating Templates](#creating-templates)
 - [Showing Templates](#showing-templates)
+- [Checks at the Start](#checks-at-the-start)
 - [Displaying Data](#displaying-data)
 - [Available Functions](#available-functions)
     - [Form Options](#form-options)
@@ -54,30 +55,55 @@ Put `data-key` on each repeated element. A [live page](live-updates.md#keys) nee
 
 ## Showing Templates
 
-`c.View` returns the result of a page:
+`app.Template` returns the handle of a file. If the file does not exist, the app does not start. `Show` returns the result of a page:
 
 ```go
+list := app.Template("trips.html")
+
 app.Page("/trips", "Trips", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
-	return c.View("trips.html", trips.All(c))
+	return list.Show(c, trips.All(c))
 })
 ```
 
 The second value is the dot in the template. For more than one value, use a map or a struct:
 
 ```go
+plan := app.Template("plan.html")
+
 app.Page("/plan", "Plan", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
-	return c.View("plan.html", map[string]any{
+	return plan.Show(c, map[string]any{
 		"Trips": trips.All(c),
 		"Total": trips.Count(c, "1"),
 	})
 })
 ```
 
-For a page that needs no data, use `app.View`. The dot is then the `Ctx`.
+For a page that needs no data, use `app.View`. The dot is then the `Ctx`. It returns the handle of the page, for the [menu](pages.md#the-menu).
 
 ```go
-app.View("/about", "About", bothy.Public, "about.html")
+about := app.View("/about", "About", bothy.Public, "about.html")
 ```
+
+## Checks at the Start
+
+When the app starts, Bothy reads each template and checks each name that is a constant string:
+
+| In a template | Bothy checks |
+|---|---|
+| `{{form "add_trip"}}`, `{{dialog "Add" "add_trip"}}` | The action exists, and a form can show it |
+| `(fix "id" .ID)`, `(fill "day" .Today)` | The action of the form has this field, and it is not computed |
+| `{{template "parts/card.html" .}}` | The file exists |
+| `{{part "totals" "totals.html" .}}`, `later` | The name of the part is correct, and the file exists |
+| `{{href "/trips/{id}" .ID}}` | A page has this path, and the number of values is correct |
+| `{{badge "good" "Paid"}}` | The tone exists |
+
+A mistake stops the app with the file, the line and the column:
+
+```txt
+panic: bothy: views/parts/entry.html:6:3: dialog remove_entyr: there is no such action
+```
+
+Bothy cannot check a name that is not a constant, such as `{{form .Action}}`. It permits it, because a list of different forms is useful. `app describe` lists each such call under `not_checked`, with its file and line. The names of fields in your data, such as `{{.Name}}`, are not checked at the start.
 
 The template gives only the content. Bothy adds the header, the menu and the styles.
 
@@ -90,10 +116,12 @@ The template gives only the content. Bothy adds the header, the menu and the sty
 	{{badge "good" "Booked"}}
 {{end}}
 
-<a href="/trips/{{.ID}}">Open</a>
+<a href="{{href "/trips/{id}" .ID}}">Open</a>
 ```
 
-If a name does not exist, the user gets an error page, and the log has the details. The user never sees half a page.
+`href` makes the address of a page from its path and its values, in the order of the braces. It escapes each value. The path is the same text as in `bothy.PageFor`, so a search finds both.
+
+If a field of the data does not exist, the user gets an error page, and the log has the details. The user never sees half a page.
 
 ## Available Functions
 
@@ -106,6 +134,7 @@ If a name does not exist, the user gets an error page, and the log has the detai
 | `badge "good" "Paid"` | Show a badge |
 | `time .Created`, `ago .Created` | Show a time |
 | `user` | The user, such as `{{user.Name}}` |
+| `href "/trips/{id}" .ID` | The address of a page |
 | `param "id"`, `query "q"` | A part of the address |
 | `node .Chart` | Show HTML from a Go function |
 
@@ -171,7 +200,7 @@ A Go function can make a part of the page that is difficult in HTML, such as a [
 
 ```go
 app.Page("/report", "Report", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
-	return c.View("report.html", map[string]any{
+	return report.Show(c, map[string]any{
 		"Chart": ui.Bars("Trips", ui.Bar{Name: "Booked", Value: 4}, ui.Bar{Name: "Idea", Value: 9}),
 	})
 })
@@ -195,7 +224,7 @@ if os.Getenv("BOTHY_DEV") == "1" {
 ```
 
 > [!WARNING]
-> Do not set `BOTHY_DEV` in production. Each page is then slower, and a mistake in a file shows only when a user opens the page.
+> Do not set `BOTHY_DEV` in production. Each page is then slower, and a mistake in a file shows only when a user opens the page. Bothy runs the checks at the start again for each page, so a mistake shows as an error page while you work.
 
 ## Scripts and Styles
 

@@ -104,6 +104,7 @@ var prelude = map[string]string{
 	"tripPage": "var tripPage *bothy.RouteFor[TripRef]",
 	"home":     "var home *bothy.Route",
 	"about":    "var about *bothy.Route",
+	"report":   "var report *bothy.Template",
 }
 var imports = map[string]string{"bothy": "bothy", "h": "bothy/h", "ui": "bothy/ui", "fmt": "fmt", "os": "os", "io": "io", "http": "net/http",
 	"slog": "log/slog", "embed": "embed", "fs": "io/fs", "slices": "slices", "strings": "strings", "time": "time"}

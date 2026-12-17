@@ -20,9 +20,10 @@ import (
 // each value for its position: text, attribute or address.
 
 type views struct {
-	files fs.FS
-	pages map[string]*view
-	names map[string]bool
+	files  fs.FS
+	folder string // As given to Templates, for messages.
+	pages  map[string]*view
+	names  map[string]bool
 }
 
 // view is one file. The template functions need the request, so each copy of
@@ -58,6 +59,7 @@ func (a *App) Templates(files fs.FS, folder string) {
 	if err != nil {
 		mistake("bothy: " + err.Error())
 	}
+	v.folder = folder
 	a.views = v
 }
 
@@ -114,10 +116,34 @@ func (a *App) readViews(files fs.FS) (*views, error) {
 	return v, nil
 }
 
-// View shows a template. Its result is the result of a page function:
+// Template is the handle of one template file. Get it with App.Template.
+type Template struct {
+	app  *App
+	name string
+}
+
+// Template returns the handle of a template file, such as "trips.html". If
+// the file does not exist, the app stops at the start.
+func (a *App) Template(name string) *Template {
+	if a.views == nil || a.views.pages[name] == nil {
+		mistake("bothy: there is no template " + name + ". Call App.Templates first")
+	}
+	return &Template{a, name}
+}
+
+// Show shows the template with data. Its result is the result of a page
+// function:
 //
-//	return c.View("trips.html", trips.All(c))
-func (c *Ctx) View(name string, data any) (h.Node, error) {
+//	return list.Show(c, trips.All(c))
+func (t *Template) Show(c *Ctx, data any) (h.Node, error) {
+	if t == nil {
+		mistake("bothy: the handle of this template is nil. Assign the result of app.Template before you use it")
+	}
+	return c.view(t.name, data)
+}
+
+// view shows a template by its name. Parts and App.View use it.
+func (c *Ctx) view(name string, data any) (h.Node, error) {
 	v := c.app.views
 	if v == nil {
 		return nil, errors.New("call App.Templates before View")
@@ -125,6 +151,10 @@ func (c *Ctx) View(name string, data any) (h.Node, error) {
 	if os.Getenv("BOTHY_DEV") == "1" {
 		var err error
 		if v, err = c.app.readViews(v.files); err != nil {
+			return nil, err
+		}
+		v.folder = c.app.views.folder
+		if _, err = c.app.checkViews(v); err != nil {
 			return nil, err
 		}
 	}
@@ -152,13 +182,11 @@ func (c *Ctx) View(name string, data any) (h.Node, error) {
 	return h.Unsafe(b.String()), nil
 }
 
-// View adds a page that is only a template. The template gets the Ctx as its
-// data, such as {{.User.Name}}.
-func (a *App) View(path, title string, who Policy, name string) {
-	if a.views == nil || a.views.pages[name] == nil {
-		mistake("bothy: there is no template " + name + ". Call App.Templates first")
-	}
-	a.Page(path, title, who, func(c *Ctx) (h.Node, error) { return c.View(name, c) })
+// View adds a page that is only a template, and returns its handle. The
+// template gets the Ctx as its data, such as {{.User.Name}}.
+func (a *App) View(path, title string, who Policy, name string) *Route {
+	t := a.Template(name)
+	return a.Page(path, title, who, func(c *Ctx) (h.Node, error) { return t.Show(c, c) })
 }
 
 func nodeHTML(n h.Node) template.HTML {
@@ -174,7 +202,7 @@ func nodeHTML(n h.Node) template.HTML {
 func (a *App) viewFuncs(x *viewCopy) template.FuncMap {
 	part := func(name, file string, data any) func() h.Node {
 		return func() h.Node {
-			n, err := x.c.View(file, data)
+			n, err := x.c.view(file, data)
 			stopIf(err)
 			return n
 		}
@@ -199,6 +227,7 @@ func (a *App) viewFuncs(x *viewCopy) template.FuncMap {
 		"node":  nodeHTML,
 		"user":  func() User { return x.c.User },
 		"param": func(n string) string { return x.c.Param(n) },
+		"href":  func(pattern string, values ...any) (string, error) { return a.href(pattern, values) },
 		"query": func(n string) string { return x.c.Query(n) },
 		"time":  func(t time.Time) template.HTML { return nodeHTML(ui.Time(t)) },
 		"ago":   Ago,

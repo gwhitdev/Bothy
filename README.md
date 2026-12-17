@@ -122,6 +122,8 @@ Write pages with Go functions or as HTML files:
 {{dialog "Add trip" "add_trip"}}
 ```
 
+Bothy checks the names in each template when the app starts, so `{{dialog "Add trip" "add_tirp"}}` stops the app with the file and the line.
+
 See [Templates](docs/templates.md).
 
 ## UI

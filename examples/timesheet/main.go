@@ -45,6 +45,7 @@ func main() {
 		app.Templates(views, "views")
 	}
 	entries := bothy.OpenTable[Entry](app, "entries")
+	sheet := app.Template("timesheet.html")
 
 	bothy.Action(app, "add_entry", "Record hours for one day.", bothy.SignedIn,
 		func(c *bothy.Ctx, in Entry) (bothy.Row[Entry], error) {
@@ -63,7 +64,7 @@ func main() {
 
 	home := app.Page("/", "Timesheet", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
 		minutes, _ := bothy.One[int](c, "select coalesce(sum(minutes), 0) from entries where person = :me")
-		return c.View("timesheet.html", map[string]any{
+		return sheet.Show(c, map[string]any{
 			"Entries": entries.Where(c, "1 order by day desc limit 50"),
 			"Total":   fmt.Sprintf("%d h %02d min", minutes/60, minutes%60),
 			"Today":   time.Now().Format(time.DateOnly),

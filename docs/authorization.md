@@ -152,6 +152,8 @@ Each page and action has `at`, the file and line that declared it. The part `fil
 }
 ```
 
+`not_checked` lists each call in a template with a name that Bothy cannot check at the start. See [Templates](templates.md#checks-at-the-start).
+
 A declaration that comes from `Manage` or `AddAccounts` has the line of that call. `(bothy)` is for the parts that Bothy adds itself, such as the page for approvals.
 
 Read this list before each release.

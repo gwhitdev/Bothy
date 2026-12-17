@@ -452,5 +452,5 @@ func (a *App) describe() any {
 		}
 		acts = append(acts, act{x.name, x.about, x.who.name, callers, x.askHuman, x.reads, schemaOf(x.fields), x.at})
 	}
-	return map[string]any{"app": a.cfg.Name, "pages": a.pages, "actions": acts, "files": a.byFile()}
+	return map[string]any{"app": a.cfg.Name, "pages": a.pages, "actions": acts, "files": a.byFile(), "not_checked": append([]string{}, a.unchecked...)}
 }

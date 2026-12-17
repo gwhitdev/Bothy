@@ -88,6 +88,7 @@ type App struct {
 	db        *database
 	jobs      []func()
 	menu      []*Route      // The pages to link in the header. App.Menu sets it.
+	unchecked []string      // Calls in templates that checkViews cannot check, for "describe".
 	declared  []declaration // For "describe": what each line of the app declares.
 	building  bool          // Bothy declares its own pages, so no line of the app is the cause.
 	ctx       context.Context
@@ -428,6 +429,12 @@ func (a *App) build() {
 		}
 		if !ok {
 			mistakeAt("", "bothy: SignInPath must be a Public page")
+		}
+	}
+	if a.views != nil {
+		var err error
+		if a.unchecked, err = a.checkViews(a.views); err != nil {
+			mistakeAt("", err.Error())
 		}
 	}
 	a.mux.HandleFunc("POST /do/{name}", a.serveForm)
