@@ -538,6 +538,24 @@ func (a *App) hostOK(host string) bool {
 	return false
 }
 
+// openURL is the address to open in a browser. The listen address can have no
+// host, such as ":8080", and "http://:8080" does not open.
+func (a *App) openURL() string {
+	host, port, err := net.SplitHostPort(a.cfg.Addr)
+	if err != nil {
+		return "http://" + a.cfg.Addr
+	}
+	if len(a.cfg.Hosts) > 0 {
+		if a.cfg.TrustProxy { // The proxy gives HTTPS on the normal port.
+			return "https://" + a.cfg.Hosts[0]
+		}
+		host = a.cfg.Hosts[0]
+	} else if ip := net.ParseIP(host); host == "" || ip != nil && ip.IsUnspecified() {
+		host = "localhost"
+	}
+	return "http://" + net.JoinHostPort(host, port)
+}
+
 func (a *App) clientIP(r *http.Request) string {
 	ip := r.RemoteAddr
 	if n, _, err := net.SplitHostPort(ip); err == nil {
@@ -585,7 +603,7 @@ func (a *App) Run() {
 		defer cancel()
 		srv.Shutdown(t)
 	}()
-	a.Log.Info("ready", "app", a.cfg.Name, "address", "http://"+a.cfg.Addr)
+	a.Log.Info("ready", "app", a.cfg.Name, "listen", a.cfg.Addr, "open", a.openURL())
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
 		a.Log.Error("server stopped", "error", err)
 		os.Exit(1)

@@ -34,6 +34,8 @@ docker compose logs app
 
 Put your domain name in `.env` before you start. Set `APP` to the folder of your app. The log shows the password of the first admin one time.
 
+Then open `https://` and your domain. The app listens on port 8080 inside Docker only, so do not open that port. To try the sample on your own computer, set `DOMAIN=localhost` and open <https://localhost>.
+
 The guide in `deploy/README.md` also tells you how to update, back up and restore.
 
 ## Without Docker
@@ -60,7 +62,7 @@ Restart=always
 WantedBy=multi-user.target
 ```
 
-Then put Caddy in front of it. This is the full `Caddyfile`:
+The log shows the address to open after `open=`. Then put Caddy in front of it. This is the full `Caddyfile`:
 
 ```txt
 trips.example.com {
