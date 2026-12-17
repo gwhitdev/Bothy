@@ -48,5 +48,12 @@ Sentences
 Use quotes for a name with a space, such as "old ideas".
 
 More help: bothy help types, bothy help who, bothy help view
-Options: --json writes one JSON object. bothy help --json gives the full grammar.
+
+bothy shows a plan first. It writes on yes, or with --yes, then runs go vet and describe.
+If a check fails, it puts each file back.
+
+Options
+  --in folder   The folder of the app. The default is the current folder.
+  --yes         Write without a question.
+  --json        Write one JSON object. bothy help --json gives the full grammar.
 exit 0

@@ -1,0 +1,32 @@
+@ basic
+$ bothy create table kit with item, trip as part of trips owned by each person --in APP
+---
+bothy create table kit with item, trip as part of trips owned by each person
+
+Plan for APP.
+
+New file kit.go
+  package main
+
+  import "bothy"
+
+  // Kit is one row of the table kit.
+  type Kit struct {
+  	Person string `owner:"" ref:"accounts cascade" private:""`
+  	Item   string `max:"200"`
+  	Trip   string `ref:"trips cascade"`
+  }
+
+  // addKit declares the table kit. bothy wrote the first version from this sentence:
+  //
+  //	bothy create table kit with item, trip as part of trips owned by each person
+  func addKit(app *bothy.App) *bothy.Table[Kit] {
+  	return bothy.OpenTable[Kit](app, "kit")
+  }
+
+Change main.go
+  +   23      addKit(app)
+
+Nothing is written. Add --yes to write these files.
+exit 0
+=== no file changed

@@ -198,6 +198,10 @@ func parse(line string, toks []token) (*sentence, error) {
 			for _, w := range askWords {
 				s.AskHuman = s.AskHuman || s.Name == w || strings.HasPrefix(s.Name, w+"_")
 			}
+			if err == nil && s.AskHuman && s.Policy == "bothy.Public" {
+				err = p.fail(s.whoTok, fmt.Sprintf("The action %s cannot be for everyone.", s.Name),
+					"It asks a person first, because of its name, and only a person who is signed in can approve. Write \"for signed-in people\", or remove \"for everyone\".")
+			}
 		}
 	case "create job", "create migration", "remove job":
 		s.Name, err = p.text(n, map[string]string{"job": `"old ideas"`, "migration": `"booked view"`}[n])
@@ -271,6 +275,9 @@ func (p *parser) text(what, sample string) (string, error) {
 	}
 	return t.text, nil
 }
+
+// publicAsk explains a rule of Bothy: AskHuman needs a person who signs in.
+const publicAsk = "It has an action that asks a person first, and only a person who is signed in can approve. Write \"for signed-in people\", or remove \"for everyone\"."
 
 var pathRule = regexp.MustCompile(`^/[a-z0-9_./{}-]*$`)
 
@@ -826,10 +833,10 @@ func (s *sentence) finishTable(p *parser) error {
 	if s.Noun != "table" && s.Policy == "" {
 		s.Policy = "bothy.SignedIn"
 	}
+	if s.Policy == "bothy.Public" && s.Noun != "table" {
+		return p.fail(s.whoTok, fmt.Sprintf("%s %s cannot be for everyone.", strings.ToUpper(article(s.Noun)[:1])+article(s.Noun)[1:], s.Noun), publicAsk)
+	}
 	if s.Owned {
-		if s.Policy == "bothy.Public" {
-			return p.fail(s.whoTok, "Rows that each person owns need people who are signed in.", `Remove "for everyone", or remove "owned by each person".`)
-		}
 		for _, f := range s.Fields {
 			if f.Name == "person" {
 				return p.fail(f.nameTok, "The field person is the owner of each row. Give your field a different name.", "")

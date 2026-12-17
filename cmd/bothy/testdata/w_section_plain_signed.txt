@@ -1,0 +1,34 @@
+@ plain
+$ bothy create section notes with text --in APP
+---
+bothy create section notes with text
+
+Plan for APP.
+
+New file notes.go
+  package main
+
+  import "bothy"
+
+  // Note is one row of the table notes.
+  type Note struct {
+  	Text string `max:"200"`
+  }
+
+  // addNotes declares the table notes. bothy wrote the first version from this sentence:
+  //
+  //	bothy create section notes with text
+  func addNotes(app *bothy.App) *bothy.Table[Note] {
+  	return bothy.Manage[Note](app, "/notes", "Notes", "notes", bothy.SignedIn)
+  }
+
+Change main.go
+  +    8      app.Menu = []string{"/notes"}
+  +    9      addNotes(app)
+
+Notes
+  The app has no accounts, so nobody can sign in to use this section. Add bothy.AddAccounts(app) to main.
+
+Nothing is written. Add --yes to write these files.
+exit 0
+=== no file changed

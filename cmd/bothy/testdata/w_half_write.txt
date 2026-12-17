@@ -1,0 +1,83 @@
+@ basic
+$ bothy create a new table --in APP
+< kit
+< item, grams as number
+< y
+---
+Name of the table, plural (such as trips): Fields, with commas (such as name, leaves as date): 
+The full sentence:
+  bothy create table kit with item, grams as number
+
+bothy create table kit with item, grams as number
+
+Plan for APP.
+
+New file kit.go
+  package main
+
+  import "bothy"
+
+  // Kit is one row of the table kit.
+  type Kit struct {
+  	Item  string `max:"200"`
+  	Grams int
+  }
+
+  // addKit declares the table kit. bothy wrote the first version from this sentence:
+  //
+  //	bothy create table kit with item, grams as number
+  func addKit(app *bothy.App) *bothy.Table[Kit] {
+  	return bothy.OpenTable[Kit](app, "kit")
+  }
+
+Change main.go
+  +   23      addKit(app)
+
+Write these files? [y/N] Wrote kit.go and main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== kit.go
+package main
+
+import "bothy"
+
+// Kit is one row of the table kit.
+type Kit struct {
+	Item  string `max:"200"`
+	Grams int
+}
+
+// addKit declares the table kit. bothy wrote the first version from this sentence:
+//
+//	bothy create table kit with item, grams as number
+func addKit(app *bothy.App) *bothy.Table[Kit] {
+	return bothy.OpenTable[Kit](app, "kit")
+}
+=== main.go
+// A small app for the tests of bothy.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Name   string `max:"80"`
+	Leaves string `kind:"date"`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+	})
+	addKit(app)
+	app.Run()
+}

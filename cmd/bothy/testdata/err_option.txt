@@ -3,5 +3,5 @@ $ bothy create view trips --frob
 bothy create view trips --frob
                         ^^^^^^
 There is no option --frob.
-The options are --json, --yes and --help.
+The options are --in folder, --json, --yes and --help.
 exit 2

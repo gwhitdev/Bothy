@@ -5,5 +5,5 @@ bothy check
 Runs     go vet ./..., go run . describe, go test ./...
 Checks   the rules in AGENTS.md
 
-Nothing is written. This version of bothy reads sentences only.
+Nothing is written. This version of bothy writes code for create table, create section, add field and rename field.
 exit 0

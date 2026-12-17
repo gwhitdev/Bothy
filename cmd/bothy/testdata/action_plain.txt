@@ -11,5 +11,5 @@ bothy.Action(app, "archive_trip", "Archive trip.", bothy.SignedIn,
 		return struct{}{}, errors.New("Not written yet")
 	})
 
-Nothing is written. This version of bothy reads sentences only.
+Nothing is written. This version of bothy writes code for create table, create section, add field and rename field.
 exit 0

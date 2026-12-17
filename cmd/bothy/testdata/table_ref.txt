@@ -1,17 +1,33 @@
-$ bothy create table kit with item, grams as number, trip as part of trips, owner_note as text optional
+@ basic
+$ bothy create table kit with item, grams as number, trip as part of trips, owner_note as text optional --in APP
 ---
 bothy create table kit with item, grams as number, trip as part of trips, owner_note as text optional
 
-type Kit struct {
-	Item      string `max:"200"`
-	Grams     int
-	Trip      string `ref:"trips cascade"`
-	OwnerNote string `max:"200" optional:""`
-}
+Plan for APP.
 
-kit := bothy.OpenTable[Kit](app, "kit")
+New file kit.go
+  package main
 
-Table    kit. It has no pages or actions.
+  import "bothy"
 
-Nothing is written. This version of bothy reads sentences only.
+  // Kit is one row of the table kit.
+  type Kit struct {
+  	Item      string `max:"200"`
+  	Grams     int
+  	Trip      string `ref:"trips cascade"`
+  	OwnerNote string `max:"200" optional:""`
+  }
+
+  // addKit declares the table kit. bothy wrote the first version from this sentence:
+  //
+  //	bothy create table kit with item, grams as number, trip as part of trips, owner_note as text optional
+  func addKit(app *bothy.App) *bothy.Table[Kit] {
+  	return bothy.OpenTable[Kit](app, "kit")
+  }
+
+Change main.go
+  +   23      addKit(app)
+
+Nothing is written. Add --yes to write these files.
 exit 0
+=== no file changed

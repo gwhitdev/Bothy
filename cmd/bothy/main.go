@@ -2,8 +2,9 @@
 //
 //	bothy create view trips with name, leaves as date
 //
-// This version reads sentences and shows what they mean. It writes no files.
-// See proposals/words.md.
+// It shows a plan first. It writes the files when the person says yes, or
+// with --yes, then runs go vet and describe, and puts each file back if one
+// fails. See proposals/words.md.
 package main
 
 import (
@@ -22,20 +23,28 @@ func main() {
 
 // run is the program. tty is true if a person can answer questions on in.
 func run(args []string, in io.Reader, out, errOut io.Writer, tty bool) int {
-	asJSON := false
+	asJSON, yes, dir := false, false, "."
 	var words []string
-	for i, a := range args {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
 		switch a {
 		case "--json":
 			asJSON = true
 		case "--yes":
-			// Accepted now, so scripts do not change when bothy writes files.
+			yes = true
+		case "--in":
+			if i+1 == len(args) {
+				return fail(out, errOut, asJSON, strings.Join(args, " "), &sentenceError{pos: len(strings.Join(args, " ")) + 1, n: 1,
+					msg: "Write the folder of the app after --in.", more: "Such as: --in examples/trips"})
+			}
+			i++
+			dir = args[i]
 		case "--help", "-h":
 			words = append([]string{"help"}, words...)
 		default:
 			if strings.HasPrefix(a, "-") && len(a) > 1 && !isNumber(a) {
 				return fail(out, errOut, asJSON, strings.Join(args, " "), &sentenceError{pos: len(strings.Join(args[:i], " ")) + min(i, 1), n: len(a),
-					msg: fmt.Sprintf("There is no option %s.", a), more: "The options are --json, --yes and --help."})
+					msg: fmt.Sprintf("There is no option %s.", a), more: "The options are --in folder, --json, --yes and --help."})
 			}
 			words = append(words, a)
 		}
@@ -43,6 +52,7 @@ func run(args []string, in io.Reader, out, errOut io.Writer, tty bool) int {
 	if len(words) == 0 {
 		words = []string{"help"}
 	}
+	reader := bufio.NewReader(in)
 	line, toks := lex(words)
 	s, err := parse(line, toks)
 	if err != nil {
@@ -65,17 +75,76 @@ func run(args []string, in io.Reader, out, errOut io.Writer, tty bool) int {
 				msg:  fmt.Sprintf("%s %s needs %s.", strings.ToUpper(article(s.Noun)[:1])+article(s.Noun)[1:], s.Noun, list(m, "and")),
 				more: "Use: " + use(s.Verb, s.Noun)})
 		}
-		if s, err = ask(s, words, bufio.NewReader(in), errOut); err != nil {
+		if s, err = ask(s, words, reader, errOut); err != nil {
 			return fail(out, errOut, asJSON, s.Sentence, err)
 		}
 		fmt.Fprintf(errOut, "\nThe full sentence:\n  %s\n\n", s.Sentence)
 	}
 	text := meaning(s)
-	if asJSON {
-		return result(out, s)
+	if !writes(s) {
+		if asJSON {
+			return result(out, s)
+		}
+		fmt.Fprint(out, text)
+		return 0
 	}
-	fmt.Fprint(out, text)
-	return 0
+	return change(s, dir, asJSON, yes, tty, reader, out, errOut)
+}
+
+// change shows the plan of a sentence that writes code, and writes it if the
+// person says yes.
+func change(s *sentence, dir string, asJSON, yes, tty bool, in *bufio.Reader, out, errOut io.Writer) int {
+	p, err := makePlan(s, dir)
+	var pe *planError
+	if errors.As(err, &pe) {
+		return fail(out, errOut, asJSON, s.Sentence, &sentenceError{msg: pe.msg, more: pe.more})
+	}
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	answer := func(code int) int {
+		if asJSON {
+			result(out, map[string]any{"sentence": s, "plan": p})
+		}
+		return code
+	}
+	if !asJSON {
+		fmt.Fprintf(out, "%s\n\n%s\n", s.Sentence, p.text())
+	}
+	switch {
+	case yes:
+	case tty && !asJSON:
+		fmt.Fprint(errOut, "Write these files? [y/N] ")
+		a, _ := in.ReadString('\n')
+		if a = strings.ToLower(strings.TrimSpace(a)); a != "y" && a != "yes" {
+			fmt.Fprintln(out, "Nothing is written.")
+			return 0
+		}
+	default:
+		if !asJSON {
+			fmt.Fprintln(out, "Nothing is written. Add --yes to write these files.")
+		}
+		return answer(0)
+	}
+	code := p.write()
+	if asJSON {
+		return answer(code)
+	}
+	switch code {
+	case 9:
+		fmt.Fprintln(errOut, "A file changed after bothy read it, so bothy wrote nothing. Use the sentence again.")
+	case 1:
+		fmt.Fprint(out, p.checksText())
+		fmt.Fprintln(errOut, "A check failed. Each file is back as it was.")
+	default:
+		var names []string
+		for _, f := range p.Files {
+			names = append(names, f.Path)
+		}
+		fmt.Fprintf(out, "Wrote %s.\n%s", list(names, "and"), p.checksText())
+	}
+	return code
 }
 
 func isNumber(s string) bool {

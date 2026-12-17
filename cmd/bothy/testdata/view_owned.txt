@@ -18,5 +18,5 @@ Pages    /entries, /entries/{id}
 Files    entries.go, views/entries.html, views/entry.html, entries_test.go
 Owner    Each person sees and changes only their own rows.
 
-Nothing is written. This version of bothy reads sentences only.
+Nothing is written. This version of bothy writes code for create table, create section, add field and rename field.
 exit 0

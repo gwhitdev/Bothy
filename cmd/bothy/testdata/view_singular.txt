@@ -13,5 +13,5 @@ Actions  add_goose, change_goose, remove_goose
 Pages    /geese, /geese/{id}
 Files    geese.go, views/geese.html, views/goose.html, geese_test.go
 
-Nothing is written. This version of bothy reads sentences only.
+Nothing is written. This version of bothy writes code for create table, create section, add field and rename field.
 exit 0

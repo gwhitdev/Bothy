@@ -7,5 +7,5 @@ app.Migrate("booked view", `
 
 Where    After the last OpenTable in main.go. Do not change it after it runs.
 
-Nothing is written. This version of bothy reads sentences only.
+Nothing is written. This version of bothy writes code for create table, create section, add field and rename field.
 exit 0

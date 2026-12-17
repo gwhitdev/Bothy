@@ -15,5 +15,5 @@ Actions  add_trip, change_trip, remove_trip
 Pages    /trips, /trips/{id}
 Files    trips.go, views/trips.html, views/trip.html, trips_test.go
 
-Nothing is written. This version of bothy reads sentences only.
+Nothing is written. This version of bothy writes code for create table, create section, add field and rename field.
 exit 0

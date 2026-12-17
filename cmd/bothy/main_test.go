@@ -36,8 +36,11 @@ func TestGolden(t *testing.T) {
 			}
 			var args []string
 			var answers []string
+			fixture := ""
 			for _, l := range strings.Split(strings.TrimSuffix(head, "\n"), "\n") {
 				switch {
+				case strings.HasPrefix(l, "@ "):
+					fixture = strings.TrimPrefix(l, "@ ")
 				case strings.HasPrefix(l, "$ bothy"):
 					args = split(strings.TrimPrefix(l, "$ bothy"))
 				case strings.HasPrefix(l, "<"):
@@ -46,10 +49,23 @@ func TestGolden(t *testing.T) {
 					t.Fatalf("a line that is not a command or an answer: %q", l)
 				}
 			}
+			var app string
+			if fixture != "" {
+				if testing.Short() {
+					t.Skip("runs go vet and describe")
+				}
+				app = copyApp(t, fixture)
+				for i, a := range args {
+					args[i] = strings.Replace(a, "APP", app, 1)
+				}
+			}
 			var out bytes.Buffer
 			in := strings.NewReader(strings.Join(answers, "\n") + "\n")
 			code := run(args, in, &out, &out, len(answers) > 0)
 			got := out.String() + fmt.Sprintf("exit %d\n", code)
+			if app != "" {
+				got = strings.ReplaceAll(got+changedFiles(t, fixture, app), app, "APP")
+			}
 			if *update {
 				os.WriteFile(name, []byte(head+"---\n"+got), 0o644)
 				return
@@ -58,6 +74,79 @@ func TestGolden(t *testing.T) {
 				t.Errorf("output is different\n--- got\n%s--- want\n%s", got, want)
 			}
 		})
+	}
+}
+
+// copyApp copies a fixture into the module, so the app can import bothy.
+func copyApp(t *testing.T, fixture string) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("testdata", "tmp-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	src := filepath.Join("testdata", "apps", fixture)
+	err = filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, path)
+		if d.IsDir() {
+			return os.MkdirAll(filepath.Join(dir, rel), 0o755)
+		}
+		b, err := os.ReadFile(path)
+		if err == nil {
+			err = os.WriteFile(filepath.Join(dir, rel), b, 0o644)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// changedFiles shows each file that is different from the fixture after the
+// command, so the golden file shows exactly what bothy wrote.
+func changedFiles(t *testing.T, fixture, app string) string {
+	var b strings.Builder
+	src := filepath.Join("testdata", "apps", fixture)
+	filepath.WalkDir(app, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(app, path)
+		now, _ := os.ReadFile(path)
+		was, err := os.ReadFile(filepath.Join(src, rel))
+		if err != nil || !bytes.Equal(was, now) {
+			fmt.Fprintf(&b, "=== %s\n%s", rel, now)
+		}
+		return nil
+	})
+	if b.Len() == 0 {
+		return "=== no file changed\n"
+	}
+	return b.String()
+}
+
+func TestFileChangedAfterThePlan(t *testing.T) {
+	if testing.Short() {
+		t.Skip("uses a copy of an app")
+	}
+	app := copyApp(t, "basic")
+	s := mustParse(t, split("add field notes to trips"))
+	p, err := makePlan(s, app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	main := filepath.Join(app, "main.go")
+	b, _ := os.ReadFile(main)
+	os.WriteFile(main, append(b, []byte("// A change by a person.\n")...), 0o644)
+	if code := p.write(); code != 9 {
+		t.Fatalf("code %d, want 9", code)
+	}
+	if now, _ := os.ReadFile(main); !bytes.HasSuffix(now, []byte("// A change by a person.\n")) {
+		t.Error("bothy wrote over the change of the person")
 	}
 }
 

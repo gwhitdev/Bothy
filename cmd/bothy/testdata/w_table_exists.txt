@@ -1,0 +1,8 @@
+@ basic
+$ bothy create section trips with name --in APP
+---
+bothy create section trips with name
+The app already has the table trips.
+To add a field, use: bothy add field notes to trips
+exit 2
+=== no file changed

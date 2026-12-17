@@ -16,5 +16,5 @@ bothy.Action(app, "remove_old_trips", "Remove old trips.", bothy.Role("admin"),
 
 Asks     A program must ask a person first, because the name starts with remove.
 
-Nothing is written. This version of bothy reads sentences only.
+Nothing is written. This version of bothy writes code for create table, create section, add field and rename field.
 exit 0

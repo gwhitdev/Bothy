@@ -1,0 +1,79 @@
+@ basic
+$ bothy create section packs with name, fuel as None or Gas --in APP
+< y
+---
+bothy create section packs with name, fuel as None or Gas
+
+Plan for APP.
+
+New file packs.go
+  package main
+
+  import "bothy"
+
+  // Pack is one row of the table packs.
+  type Pack struct {
+  	Name string `max:"200"`
+  	Fuel string `options:"None|Gas"`
+  }
+
+  // addPacks declares the table packs. bothy wrote the first version from this sentence:
+  //
+  //	bothy create section packs with name, fuel as None or Gas
+  func addPacks(app *bothy.App) *bothy.Table[Pack] {
+  	return bothy.Manage[Pack](app, "/packs", "Packs", "packs", bothy.SignedIn)
+  }
+
+Change main.go
+  -   18      app.Menu = []string{"/trips"}
+  +   18      app.Menu = []string{"/trips", "/packs"}
+  +   23      addPacks(app)
+
+Write these files? [y/N] Wrote packs.go and main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== main.go
+// A small app for the tests of bothy.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Name   string `max:"80"`
+	Leaves string `kind:"date"`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips", "/packs"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+	})
+	addPacks(app)
+	app.Run()
+}
+=== packs.go
+package main
+
+import "bothy"
+
+// Pack is one row of the table packs.
+type Pack struct {
+	Name string `max:"200"`
+	Fuel string `options:"None|Gas"`
+}
+
+// addPacks declares the table packs. bothy wrote the first version from this sentence:
+//
+//	bothy create section packs with name, fuel as None or Gas
+func addPacks(app *bothy.App) *bothy.Table[Pack] {
+	return bothy.Manage[Pack](app, "/packs", "Packs", "packs", bothy.SignedIn)
+}

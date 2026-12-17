@@ -1,6 +1,6 @@
 # Proposal: Commands in Plain Words
 
-Status: step 1 is built in `cmd/bothy`: it reads sentences and shows what they mean. It writes no files yet. Read it with [The Command Line](cli.md).
+Status: steps 1 and 2 are built in `cmd/bothy`. bothy reads each sentence. It writes code for `create table`, `create section`, `add field` and `rename field`, and shows the meaning of the others. Read it with [The Command Line](cli.md).
 
 - [The Request](#the-request)
 - [The Decision in Short](#the-decision-in-short)
@@ -123,10 +123,12 @@ Each text field gets a `max`. A field without one is a way to fill the database.
 | `for signed-in people` | `bothy.SignedIn` | |
 | `for admins` | `bothy.Role("admin")` | |
 | `for role editor` | `bothy.Role("editor")` | |
-| `for everyone` | `bothy.Public` | |
+| `for everyone` | `bothy.Public` | Only for a page, or an action that does not ask a person first |
 | `owned by each person` | `bothy.SignedIn` | Adds `Person string \`owner:"" ref:"accounts cascade" private:""\`` |
 
-The short sentence is the safe one. To open a view to the public, the developer must write `for everyone`, and the code then has `bothy.Public`, a name that a reviewer can find.
+A view and a section cannot be for everyone. Each has a remove action that asks a person first, and only a person who is signed in can approve. Bothy stops such an app at the start, so bothy refuses the sentence before it writes.
+
+The short sentence is the safe one. To open a page to the public, the developer must write `for everyone`, and the code then has `bothy.Public`, a name that a reviewer can find.
 
 If the app has no accounts and the policy is not `Public`, nobody can sign in. The plan says so, and tells you to run `bothy create accounts`. There is no clause `and accounts`, because `and` separates fields.
 
@@ -251,7 +253,7 @@ If a step fails, `bothy` puts back each file as it was, and shows the error. A s
 | `bothy create job "old ideas" every hour` | `app.Every(time.Hour, "old ideas", ...)` |
 | `bothy create migration "booked view"` | `app.Migrate("booked view", "")`, after the last `OpenTable` |
 | `bothy add field notes as long text to trips` | A new field in the struct |
-| `bothy rename field name to title in trips` | Renames the Go field and adds `was:"name"` |
+| `bothy rename field name to title in trips` | Renames the Go field and each use of it, with the types of Go, and adds `was:"name"`. It shows each string and template that has the old name, and changes none of them |
 | `bothy remove field notes from trips` | Removes the Go field. The plan says that the column and its data stay |
 | `bothy remove view trips` | Removes the files and the lines in `main.go` that `create view` wrote. The table and its data stay |
 | `bothy show app` | The same as `go run . describe`, as text |
@@ -388,7 +390,7 @@ Principle 9 is the cost. The words are worth learning when they prevent a mistak
 ## Order of Work
 
 1. **The parser and `bothy help`.** The words, the field types and the policies, with golden tests. No files are written. *Built.*
-2. **`create table`, `create section`, `add field`, `rename field`.** These need the least code.
+2. **`create table`, `create section`, `add field`, `rename field`.** These need the least code. *Built.*
 3. **`create view`**, with templates, tests and the checks after it writes.
 4. **`create page`, `create action`, `create job`, `create migration`, `create accounts`, `create app`.**
 5. **`remove`, `show app`, `check`.**

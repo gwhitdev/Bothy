@@ -1,0 +1,8 @@
+@ basic
+$ bothy add field notes to trip --in APP
+---
+bothy add field notes to trip
+The app has no table "trip". Did you mean "trips"?
+The tables are trips.
+exit 2
+=== no file changed

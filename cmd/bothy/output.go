@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-const notWritten = "Nothing is written. This version of bothy reads sentences only."
+const notWritten = "Nothing is written. This version of bothy writes code for create table, create section, add field and rename field."
 
 // meaning writes what a sentence will do, and puts the Go code in s.Code.
 func meaning(s *sentence) string {
@@ -24,7 +24,11 @@ func meaning(s *sentence) string {
 			line("Actions", fmt.Sprintf("add_%s, change_%s, remove_%s", one, one, one))
 			line("", fmt.Sprintf("remove_%s asks a person first when a program calls it.", one))
 			line("Pages", fmt.Sprintf("/%s, /%s/{id}", s.Name, s.Name))
-			line("Files", fmt.Sprintf("%s.go, views/%s.html, views/%s.html, %s_test.go", s.Name, s.Name, one, s.Name))
+			page := one
+			if one == s.Name {
+				page = one + "_one" // kit has no plural, and the list has views/kit.html.
+			}
+			line("Files", fmt.Sprintf("%s.go, views/%s.html, views/%s.html, %s_test.go", s.Name, s.Name, page, s.Name))
 		case "section":
 			s.Code += fmt.Sprintf("\nbothy.Manage[%s](app, %q, %q, %q, %s)\n", s.Type, "/"+s.Name, s.Title, s.Name, s.Policy)
 			line("Table", s.Name)
@@ -136,7 +140,8 @@ func help(topic string) (string, error) {
 		b.WriteString("\n\"make\" and \"new\" are the same as \"create\". The words a, an, the, new and all do nothing.\n")
 		b.WriteString("Use quotes for a name with a space, such as \"old ideas\".\n\n")
 		b.WriteString("More help: bothy help types, bothy help who, bothy help view\n")
-		b.WriteString("Options: --json writes one JSON object. bothy help --json gives the full grammar.\n")
+		b.WriteString("\nbothy shows a plan first. It writes on yes, or with --yes, then runs go vet and describe.\nIf a check fails, it puts each file back.\n\n")
+		b.WriteString("Options\n  --in folder   The folder of the app. The default is the current folder.\n  --yes         Write without a question.\n  --json        Write one JSON object. bothy help --json gives the full grammar.\n")
 	case "types", "type", "fields", "field":
 		b.WriteString("Fields follow \"with\". Commas or \"and\" separate them: with name, leaves as date and status as Idea or Booked.\n\nTypes, after \"as\"\n")
 		for _, t := range types {

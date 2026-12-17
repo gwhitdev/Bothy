@@ -122,7 +122,7 @@ var who = []whoWord{
 	{"for signed-in people", "bothy.SignedIn", "People who are signed in."},
 	{"for admins", `bothy.Role("admin")`, "People with the role admin."},
 	{"for role editor", `bothy.Role("editor")`, "People with the role that you name."},
-	{"for everyone", "bothy.Public", "All people and programs, also without an account."},
+	{"for everyone", "bothy.Public", "All people and programs, also without an account. Not for a view or a section, which ask a person before a remove."},
 	{"owned by each person", "bothy.SignedIn", "Each person sees and changes only their own rows."},
 }
 
@@ -137,7 +137,8 @@ type exitCode struct {
 }
 
 var exitCodes = []exitCode{
-	{0, "The sentence is correct. Nothing is written in this version."},
-	{1, "bothy failed. Read the message."},
-	{2, "The sentence is not correct, or a part is missing. Read the message."},
+	{0, "The files are written and the checks pass. Or: the sentence is correct, and nothing is written."},
+	{1, "A check failed. Each file is back as it was."},
+	{2, "The sentence is not correct, a part is missing, or the app cannot take the change. Read the message."},
+	{9, "A file changed after bothy read it. Nothing is written."},
 }
