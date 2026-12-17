@@ -10,6 +10,7 @@
 - ## Architecture Concepts
     - [Request Lifecycle](lifecycle.md)
     - [Live Updates](live-updates.md)
+    - [Sharing Services](services.md)
 - ## The Basics
     - [Pages](pages.md)
     - [Actions](actions.md)

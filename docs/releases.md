@@ -24,6 +24,7 @@ New:
 - [reactive forms](reactive-forms.md), with `show`, `computed` and `React`
 - [templates](templates.md), with `app.Templates`, `app.View` and `c.View`
 - [parts](live-updates.md#parts) that update alone, with `c.Part`
+- a page about [sharing services](services.md)
 - `FormOnly()` for an action that only a form can use
 
 Changed:

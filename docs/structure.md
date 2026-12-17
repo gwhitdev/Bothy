@@ -62,7 +62,7 @@ func main() {
 }
 ```
 
-A part that needs the table of another part gets it as an argument. There is no global state and no service container.
+A part that needs the table of another part gets it as an argument. There is no global state and no service container. See [Sharing Services](services.md).
 
 ## The Data Folder
 
