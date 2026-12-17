@@ -18,6 +18,13 @@ The newest changes are first.
 
 ### 17 December 2026
 
+Changed:
+
+- `bothy.Action` returns a handle, `*bothy.Act[In, Out]`. `c.Form` and `c.DialogForm` take the handle, not the name. To update an app, keep the result of `bothy.Action` in a variable, and give the variable to `c.Form`. Templates still use the name: `{{form "add_trip"}}`.
+- A mistake at the start names the file and line of the app: `bothy: trips.go:31: action add_trip has no description`.
+- The output of `describe` has `at` for each page and action, and `files`, the declarations of each file.
+- `AddAccounts` returns the handles `SignIn` and `SignOut`.
+
 New:
 
 - [owned rows](authorization.md#owned-rows), with the tag `owner`, `:me` in SQL and `c.AllOwners`

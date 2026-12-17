@@ -66,11 +66,13 @@ type Act[In, Out any] struct{ /* unexported */ }
 func (x *Act[In, Out]) Name() string
 
 // c.Form and c.DialogForm accept any handle of an action.
-type Form interface{ action() *action } // Only Bothy can satisfy it.
-func (c *Ctx) Form(f Form, opts ...FormOption) h.Node
+type AnyAction interface{ def() *action } // Only Act satisfies it.
+func (c *Ctx) Form(action AnyAction, opts ...FormOption) h.Node
 ```
 
-A spelling mistake in `addEntry` does not compile. A form for an action with `MachinesOnly()` panics at the first render today. With the handle, `bothy.Action` can return a different type for `MachinesOnly()` (`*MachineAct[In, Out]`) that does not satisfy `Form`, so the compiler refuses the form.
+A spelling mistake in `addEntry` does not compile.
+
+Correction after step 2: a form for an action with `MachinesOnly()` still stops the page when it is first shown. An earlier version of this proposal said that `MachinesOnly()` could return a different type. Go cannot do this, because the value of an option cannot change the return type of `bothy.Action`. A separate function, such as `bothy.MachineAction`, could do it. We do not add it, because the mistake is rare and the message now names the line.
 
 The name `"add_entry"` stays. The API, OpenAPI and MCP need it. It is written one time.
 
@@ -357,7 +359,8 @@ It helps 1, 3 and 5. It costs 9 a little: two new words, and a handle type with 
 - If the parameter struct does not match the path, the app stops at the start.
 
 **4. What can we remove now that it exists?**
-- `c.Form(string)`, `c.DialogForm(label, string)`, `c.View(string, data)` and the `Menu []string` field, after one release with both forms.
+- `c.Form(string)` and `c.DialogForm(label, string)`. Removed in step 2.
+- `c.View(string, data)` and the `Menu []string` field, after one release with both forms.
 - `c.Param`. A page reads its parameters from the struct.
 - The panic in `c.Form` for a missing action, and its test.
 - The advice in the docs to build paths with `+` and to escape them.
@@ -381,7 +384,7 @@ It helps 1, 3 and 5. It costs 9 a little: two new words, and a handle type with 
 Each step can be merged alone. Each step keeps the current API until the last step.
 
 1. **Source lines.** Done. Record the caller in each declaration. Put the line in each error at the start, and group `describe` by file. No change to the API.
-2. **Handles for actions.** `Action` returns `*Act[In, Out]`. `Form` and `DialogForm` accept a handle or a string. `MachinesOnly` returns a type that `Form` refuses.
+2. **Handles for actions.** Done. `Action` returns `*Act[In, Out]`. `Form` and `DialogForm` accept only a handle. Templates keep the name of the action. Bothy is at version 0, so we changed the signature at once and did not keep the string form for a release. A signature that accepts `any` would hide what the function needs. `MachinesOnly` is not checked by the compiler. See the correction in [section 1](#1-declarations-return-handles).
 3. **Routes.** `app.Page` returns `*Route`. Add `PageFor`, `RouteFor[P]`, `Href`, `Link` and `app.Menu(...)`. Go does not permit a field and a method with the same name, so the field `Menu` becomes `MenuPaths` for one release.
 4. **Templates.** Add `app.Template`, the check of the parse tree at the start, and `href`. Add "Not checked" to `describe`.
 5. **Manage.** Return `*Managed[T]`.

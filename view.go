@@ -180,9 +180,9 @@ func (a *App) viewFuncs(x *viewCopy) template.FuncMap {
 		}
 	}
 	m := template.FuncMap{
-		"form": func(name string, opts ...FormOption) template.HTML { return nodeHTML(x.c.Form(name, opts...)) },
+		"form": func(name string, opts ...FormOption) template.HTML { return nodeHTML(x.c.formOf(name, opts)) },
 		"dialog": func(label, name string, opts ...FormOption) template.HTML {
-			return nodeHTML(x.c.DialogForm(label, name, opts...))
+			return nodeHTML(x.c.dialogOf(label, name, opts))
 		},
 		"fix":    func(field string, v any) FormOption { return Fix(field, fmt.Sprint(v)) },
 		"fill":   func(field string, v any) FormOption { return Fill(field, fmt.Sprint(v)) },

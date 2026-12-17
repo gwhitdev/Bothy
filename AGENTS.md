@@ -9,13 +9,13 @@ If you change Bothy itself, read `docs/principles.md` first. A new function must
 1. Can all permitted users see and change all rows? Then use `bothy.Manage[T]` and stop there.
 2. If not, write a struct for the data and call `bothy.OpenTable[T](app, "name")`.
 3. Declare each action with `bothy.Action`, and each page with `app.Page`.
-4. Show actions with `c.Form("name")` or `c.DialogForm("Button text", "name")`.
+4. Keep the handle that `bothy.Action` returns. Show the action with `c.Form(handle)` or `c.DialogForm("Button text", handle)`. In a template, use the name: `{{form "name"}}`.
 5. Run `go vet ./...` and `go run . describe`. Read the policies in the output. The part `files` lists each declaration with its file and line.
 
 ## Signatures
 
 ```go
-bothy.Action(app, name, about string, who Policy, func(c *Ctx, in In) (Out, error), opts...)
+bothy.Action(app, name, about string, who Policy, func(c *Ctx, in In) (Out, error), opts...) *Act[In, Out]
 app.Page(path, title string, who Policy, func(c *Ctx) (h.Node, error))
 app.Files("/static/", embeddedFS)
 
@@ -52,7 +52,7 @@ app.Templates(files, "views"), c.View("page.html", data) (h.Node, error), app.Vi
 
 // Request
 c.User, c.Machine, c.Param("id"), c.Query("q"), c.GoTo("/path"), c.SignIn(userID), c.SignOut()
-c.Form("action", Fix("field", v), Fill("field", v), Choices("field", list), Say("Text"), Button("Text"), FormClass("inline|second|danger"))
+c.Form(handle, Fix("field", v), Fill("field", v), Choices("field", list), Say("Text"), Button("Text"), FormClass("inline|second|danger"))
 c.Toast("Saved."), c.Title("Text"), c.Show("Title", node), c.Part("name", func() h.Node), c.Later("name", func() h.Node), c.AllOwners(func()), c.After(func())
 
 // Errors that the caller can read. All other errors stay in the log.

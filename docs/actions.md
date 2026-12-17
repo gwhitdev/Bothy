@@ -28,13 +28,15 @@ type NewTrip struct {
 	Leaves string `label:"Leaves on" kind:"date"`
 }
 
-func addTripAction() {
-	bothy.Action(app, "add_trip", "Add a trip to the plan.", bothy.SignedIn,
+func addTripAction() *bothy.Act[NewTrip, bothy.Row[Trip]] {
+	return bothy.Action(app, "add_trip", "Add a trip to the plan.", bothy.SignedIn,
 		func(c *bothy.Ctx, in NewTrip) (bothy.Row[Trip], error) {
 			return trips.Add(c, Trip{Name: in.Name, Leaves: in.Leaves, Status: "Idea"})
 		})
 }
 ```
+
+`bothy.Action` returns a handle, `*bothy.Act[In, Out]`. Keep it in a variable to show the action as a form. The name `add_trip` is for the API, MCP and templates. In Go, use the handle.
 
 Write the description for people and for AI agents. An agent uses it to select the correct tool.
 
@@ -42,22 +44,38 @@ The name must look like `add_trip`. The fields of the struct become the form and
 
 ## Showing Forms
 
-`c.Form` shows an action as a form. If the user is not permitted to do the action, it shows nothing.
+`c.Form` shows an action as a form. It takes the handle from `bothy.Action`. If the user is not permitted to do the action, it shows nothing.
 
 ```go
-c.Form("add_trip")
+addTrip := bothy.Action(app, "add_trip", "Add a trip to the plan.", bothy.SignedIn, addTripFunc)
+
+c.Form(addTrip)
 ```
+
+If you write the name of the handle incorrectly, the program does not compile. If the handle is `nil`, because the page runs before you assign it, the page stops with a message that has the line of the form.
 
 `c.DialogForm` shows a button that opens the form in a dialog. If the input is not correct, the dialog stays open.
 
 ```go
-c.DialogForm("Add trip", "add_trip")
+c.DialogForm("Add trip", addTrip)
 ```
+
+A page can use a handle that you assign after the page, because the page runs only when a request arrives:
+
+```go
+var addTrip *bothy.Act[NewTrip, bothy.Row[Trip]]
+app.Page("/trips", "Trips", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+	return c.Form(addTrip), nil
+})
+addTrip = bothy.Action(app, "add_trip", "Add a trip to the plan.", bothy.SignedIn, addTripFunc)
+```
+
+A form for an action with `MachinesOnly()` stops the page with a message. Go cannot find this when it compiles.
 
 ### Form Options
 
 ```go
-c.Form("pack_item",
+c.Form(packItem,
 	bothy.Fix("id", id),
 	bothy.Button("Pack"),
 	bothy.FormClass("second"))

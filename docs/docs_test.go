@@ -94,6 +94,11 @@ var prelude = map[string]string{
 	"files": "var files fs.FS",
 	"trips": "var trips *bothy.Table[Trip]",
 	"kit":   "var kit *bothy.Table[Kit]",
+	// Handles of actions, for samples that show a form.
+	"NewTrip":     "type NewTrip struct { Name, Leaves string }",
+	"addTripFunc": "func addTripFunc(c *bothy.Ctx, in NewTrip) (bothy.Row[Trip], error) { return bothy.Row[Trip]{}, nil }",
+	"addTrip":     "var addTrip *bothy.Act[NewTrip, bothy.Row[Trip]]",
+	"packItem":    "var packItem *bothy.Act[Kit, bothy.Row[Kit]]",
 }
 var imports = map[string]string{"bothy": "bothy", "h": "bothy/h", "ui": "bothy/ui", "fmt": "fmt", "os": "os", "io": "io", "http": "net/http",
 	"slog": "log/slog", "embed": "embed", "fs": "io/fs", "slices": "slices", "strings": "strings", "time": "time"}

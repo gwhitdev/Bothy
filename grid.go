@@ -301,14 +301,14 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 		return foundRows[T]{rows, n, (n + 49) / 50}, err
 	}, ReadOnly(), MachinesOnly())
 
-	Action(a, "add_"+one, "Add one "+noun+".", who, func(c *Ctx, in T) (Row[T], error) {
+	add := Action(a, "add_"+one, "Add one "+noun+".", who, func(c *Ctx, in T) (Row[T], error) {
 		r, err := t.Add(c, in)
 		if err == nil {
 			c.Toast("Added “" + label(r) + "”.")
 		}
 		return r, err
 	})
-	Action(a, "change_"+one, "Change one "+noun+". Send all fields. An optional field that you leave out becomes empty.", who,
+	change := Action(a, "change_"+one, "Change one "+noun+". Send all fields. An optional field that you leave out becomes empty.", who,
 		func(c *Ctx, in changeOf[T]) (Row[T], error) {
 			r, err := t.Change(c, in.ID, func(v *T) error { *v = in.Data; return nil })
 			if err == nil {
@@ -316,7 +316,7 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 			}
 			return r, err
 		})
-	Action(a, "remove_"+one, "Remove one "+noun+".", who, func(c *Ctx, in onlyID) (Row[T], error) {
+	remove := Action(a, "remove_"+one, "Remove one "+noun+".", who, func(c *Ctx, in onlyID) (Row[T], error) {
 		r, err := t.Remove(c, in.ID)
 		if err == nil {
 			c.Toast("Removed “" + label(r) + "”.")
@@ -352,7 +352,7 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 		if name == "id" {
 			cols = append([]Column[T]{{Title: "Item", Cell: func(r Row[T]) any { return h.Link(h.Href(path+"/"+r.ID), "Open") }}}, cols...)
 		}
-		return h.Group(ui.Head(title, c.DialogForm("Add "+noun, "add_"+one, FormClass("stack"))),
+		return h.Group(ui.Head(title, c.DialogForm("Add "+noun, add, FormClass("stack"))),
 			t.Grid(c, Grid[T]{Caption: title, Columns: cols, Search: search,
 				Empty: ui.Empty("No "+strings.ToLower(title)+" yet", "Use “Add "+noun+"” to make the first one.")})), nil
 	})
@@ -370,8 +370,8 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 			opts = append(opts, Fill(f.Name, fmt.Sprint(reflect.ValueOf(r.Data).FieldByIndex(f.index).Interface())))
 		}
 		return h.Group(ui.Crumbs(ui.Crumb{Href: path, Text: title}, ui.Crumb{Text: label(r)}),
-			ui.Head(label(r), c.DialogForm("Remove", "remove_"+one, Fix("id", r.ID), Button("Remove "+noun), FormClass("danger"), Say("Remove “"+label(r)+"”? You cannot undo this."))),
-			ui.Card("", c.Form("change_"+one, opts...)),
+			ui.Head(label(r), c.DialogForm("Remove", remove, Fix("id", r.ID), Button("Remove "+noun), FormClass("danger"), Say("Remove “"+label(r)+"”? You cannot undo this."))),
+			ui.Card("", c.Form(change, opts...)),
 			h.P(h.Class("quiet"), "Added ", ui.Time(r.Created))), nil
 	})
 	return t

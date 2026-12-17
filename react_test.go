@@ -206,11 +206,11 @@ func reactive(t *testing.T) (*world, *Stove) {
 	a.Users = func(id string) (User, bool) { return User{ID: id}, id == "ann" || id == "bob" }
 	Action(a, "sign_in", "Sign in.", Public, func(c *Ctx, in byID) (none, error) { return none{}, c.SignIn(in.ID) }, HumansOnly())
 	run := func(c *Ctx, in Stove) (Stove, error) { *got = in; return in, nil }
-	Action(a, "add", "Add.", Public, run)
-	Action(a, "other", "Other.", Public, run)
-	Action(a, "strict", "Only a form.", Public, run, FormOnly())
+	add := Action(a, "add", "Add.", Public, run)
+	other := Action(a, "other", "Other.", Public, run)
+	strict := Action(a, "strict", "Only a form.", Public, run, FormOnly())
 	a.Page("/", "Home", Public, func(c *Ctx) (h.Node, error) {
-		return h.Group(c.Form("add", Fix("id", "mine"), Fill("weight", "7"), Fill("count", "2")), c.Form("other"), c.Form("strict", Fix("id", "mine"))), nil
+		return h.Group(c.Form(add, Fix("id", "mine"), Fill("weight", "7"), Fill("count", "2")), c.Form(other), c.Form(strict, Fix("id", "mine"))), nil
 	})
 	w.serve()
 	return w, got

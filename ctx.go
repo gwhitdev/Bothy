@@ -169,10 +169,39 @@ func (c *Ctx) formKey(name string, opts []FormOption) string {
 
 // Form shows an action as a form. It shows nothing if the user is not allowed
 // to do the action.
-func (c *Ctx) Form(name string, opts ...FormOption) h.Node {
+func (c *Ctx) Form(action AnyAction, opts ...FormOption) h.Node {
+	return c.formOf(c.actionOf(action), opts)
+}
+
+// DialogForm shows a button. The button opens a dialog with the form. If the
+// input is not correct, the dialog stays open.
+func (c *Ctx) DialogForm(label string, action AnyAction, opts ...FormOption) h.Node {
+	return c.dialogOf(label, c.actionOf(action), opts)
+}
+
+// actionOf gives the name of an action from its handle.
+func (c *Ctx) actionOf(handle AnyAction) string {
+	var x *action
+	if handle != nil {
+		x = handle.def()
+	}
+	if x == nil {
+		mistake("bothy: the handle of the action for this form is nil. Assign the result of bothy.Action before a page uses it")
+	}
+	if c.app.actions[x.name] != x {
+		mistake("bothy: the action " + x.name + " is from a different App")
+	}
+	return x.name
+}
+
+// formOf is Form with the name of the action. Templates and Bothy use it.
+func (c *Ctx) formOf(name string, opts []FormOption) h.Node {
 	act := c.app.actions[name]
-	if act == nil || act.machinesOnly {
-		mistake("bothy: no form for action " + name)
+	if act == nil {
+		mistake("bothy: no form for action " + name + ", because there is no such action")
+	}
+	if act.machinesOnly {
+		mistake("bothy: no form for action " + name + ", because it has MachinesOnly")
 	}
 	if !act.who.allows(c) {
 		return nil
@@ -260,11 +289,10 @@ func (c *Ctx) Form(name string, opts ...FormOption) h.Node {
 	return form
 }
 
-// DialogForm shows a button. The button opens a dialog with the form. If the
-// input is not correct, the dialog stays open.
-func (c *Ctx) DialogForm(label, name string, opts ...FormOption) h.Node {
+// dialogOf is DialogForm with the name of the action.
+func (c *Ctx) dialogOf(label, name string, opts []FormOption) h.Node {
 	opts = append(slices.Clone(opts), func(f *formView) { f.dialog = true })
-	f := c.Form(name, opts...)
+	f := c.formOf(name, opts)
 	if f == nil {
 		return nil
 	}

@@ -113,7 +113,7 @@ func (a *App) addApprovals() {
 			return p.Pending, nil
 		}, MachinesOnly(), ReadOnly())
 
-	Action(a, "approve_request", "Approve a request from a program.", SignedIn, func(c *Ctx, in approvalID) (none, error) {
+	approve := Action(a, "approve_request", "Approve a request from a program.", SignedIn, func(c *Ctx, in approvalID) (none, error) {
 		p, err := s.take(c.User.ID, in.ID, "running")
 		if err != nil {
 			return none{}, err
@@ -142,7 +142,7 @@ func (a *App) addApprovals() {
 		return none{}, Fail(prob.Status, prob.Message)
 	}, HumansOnly())
 
-	Action(a, "refuse_request", "Refuse a request from a program.", SignedIn, func(c *Ctx, in approvalID) (none, error) {
+	refuse := Action(a, "refuse_request", "Refuse a request from a program.", SignedIn, func(c *Ctx, in approvalID) (none, error) {
 		_, err := s.take(c.User.ID, in.ID, "refused")
 		a.broker.publish(approvalTopic(c.User.ID))
 		return none{}, err
@@ -166,8 +166,8 @@ func (a *App) addApprovals() {
 					h.Details(h.Summary("Exact input"),
 						h.Dl(rows)), h.P(h.Class("quiet"), "Sent at "+p.made.Format("15:04:05")),
 					h.Div(h.Class("row"),
-						c.Form("approve_request", Fix("approval_id", p.ApprovalID), Button("Approve")),
-						c.Form("refuse_request", Fix("approval_id", p.ApprovalID), Button("Refuse"), FormClass("second"))))
+						c.Form(approve, Fix("approval_id", p.ApprovalID), Button("Approve")),
+						c.Form(refuse, Fix("approval_id", p.ApprovalID), Button("Refuse"), FormClass("second"))))
 			})), nil
 	})
 }

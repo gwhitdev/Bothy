@@ -55,7 +55,7 @@ The tones are `Neutral`, `Info`, `Good`, `Warn` and `Bad`. The text must also gi
 ### Empty Lists
 
 ```go
-ui.Empty("No trips yet", "Add the first trip to start.", c.DialogForm("Add trip", "add_trip"))
+ui.Empty("No trips yet", "Add the first trip to start.", c.DialogForm("Add trip", addTrip))
 ```
 
 ## Dialogs

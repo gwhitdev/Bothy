@@ -73,7 +73,7 @@ func Limit(n int, per time.Duration) Option { return func(a *action) { a.limit, 
 // Action declares something that a user can do. The fields of In become the
 // form, the JSON schema and the checks. Write about for people and programs:
 // it is the description of the MCP tool.
-func Action[In, Out any](a *App, name, about string, who Policy, run func(c *Ctx, in In) (Out, error), opts ...Option) {
+func Action[In, Out any](a *App, name, about string, who Policy, run func(c *Ctx, in In) (Out, error), opts ...Option) *Act[In, Out] {
 	if !actionName.MatchString(name) {
 		mistake("bothy: an action name must look like add_note: " + name)
 	}
@@ -104,7 +104,26 @@ func Action[In, Out any](a *App, name, about string, who Policy, run func(c *Ctx
 	a.declare(act.at, "action "+name+": "+who.name)
 	a.actions[name] = act
 	a.order = append(a.order, act)
+	return &Act[In, Out]{act}
 }
+
+// Act is the handle of an action. Give it to Ctx.Form or Ctx.DialogForm to
+// show the action as a form. In and Out are the input and the result.
+type Act[In, Out any] struct{ x *action }
+
+// Name is the name of the action in the API and in MCP, such as add_trip.
+func (a *Act[In, Out]) Name() string { return a.x.name }
+
+func (a *Act[In, Out]) def() *action {
+	if a == nil {
+		return nil
+	}
+	return a.x
+}
+
+// AnyAction is the handle of an action, whatever its types. Only Act satisfies
+// it.
+type AnyAction interface{ def() *action }
 
 func (x *action) title() string { return words(x.name) }
 func (x *action) field(name string) *field {

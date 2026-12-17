@@ -126,7 +126,7 @@ See [Templates](docs/templates.md).
 
 ## UI
 
-Package `ui`: Head, Card, Columns, Row, Stack, Stats, Facts, Badge, Alert, Empty, Dialog, Menu, Help, Tabs, Accordion, Crumbs, Pages, Progress, Bars, Skeleton, Avatar, Time, LinkButton. `table.Grid(c, ...)` makes a table with search, sort and pages. `c.DialogForm("Add trip", "add_trip")` puts a form in a dialog.
+Package `ui`: Head, Card, Columns, Row, Stack, Stats, Facts, Badge, Alert, Empty, Dialog, Menu, Help, Tabs, Accordion, Crumbs, Pages, Progress, Bars, Skeleton, Avatar, Time, LinkButton. `table.Grid(c, ...)` makes a table with search, sort and pages. `c.DialogForm("Add trip", addTrip)` puts a form in a dialog. `addTrip` is the handle that `bothy.Action` returns.
 
 The parts use native elements such as `<dialog>` and `popover`. They have light and dark colors, and they respect reduced motion. Change the look with CSS variables:
 
