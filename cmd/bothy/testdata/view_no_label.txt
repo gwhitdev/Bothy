@@ -1,0 +1,603 @@
+@ basic
+$ bothy create view readings with value as decimal from 0 to 99.5, taken as date, trip as part of trips --in APP --yes
+---
+bothy create view readings with value as decimal from 0 to 99.5, taken as date, trip as part of trips
+
+Plan for APP.
+
+New file readings.go
+  package main
+
+  import (
+  	"bothy"
+  	"bothy/h"
+  	"bothy/ui"
+  )
+
+  // Reading is one row of the table readings.
+  type Reading struct {
+  	Value float64 `min:"0" max:"99.5"`
+  	Taken string  `kind:"date"`
+  	Trip  string  `ref:"trips cascade"`
+  }
+
+  // ReadingID names one reading.
+  type ReadingID struct {
+  	ID string `max:"40"`
+  }
+
+  // ReadingChange is the input of change_reading: the ID and all fields.
+  type ReadingChange struct {
+  	ID   string  `max:"40"`
+  	Data Reading `inline:""`
+  }
+
+  // addReadings declares the view readings: the table, its actions and its pages.
+  // bothy wrote the first version from this sentence:
+  //
+  //	bothy create view readings with value as decimal from 0 to 99.5, taken as date, trip as part of trips
+  func addReadings(app *bothy.App) *bothy.Table[Reading] {
+  	readings := bothy.OpenTable[Reading](app, "readings")
+
+  	bothy.Action(app, "add_reading", "Add a reading.", bothy.SignedIn,
+  		func(c *bothy.Ctx, in Reading) (bothy.Row[Reading], error) {
+  			r, err := readings.Add(c, in)
+  			if err == nil {
+  				c.Toast("Added reading " + r.ID + ".")
+  			}
+  			return r, err
+  		})
+  	bothy.Action(app, "change_reading", "Change a reading. Send all fields. An optional field that you leave out becomes empty.", bothy.SignedIn,
+  		func(c *bothy.Ctx, in ReadingChange) (bothy.Row[Reading], error) {
+  			r, err := readings.Change(c, in.ID, func(v *Reading) error {
+  				v.Value = in.Data.Value
+  				v.Taken = in.Data.Taken
+  				v.Trip = in.Data.Trip
+  				return nil
+  			})
+  			if err == nil {
+  				c.Toast("Saved reading " + r.ID + ".")
+  			}
+  			return r, err
+  		})
+  	bothy.Action(app, "remove_reading", "Remove a reading.", bothy.SignedIn,
+  		func(c *bothy.Ctx, in ReadingID) (bothy.Row[Reading], error) {
+  			r, err := readings.Remove(c, in.ID)
+  			if err == nil {
+  				c.Toast("Removed reading " + r.ID + ".")
+  				c.GoTo("/readings")
+  			}
+  			return r, err
+  		},
+  		// A program must ask a person first. The sentence names the reading, so the person knows what goes.
+  		bothy.AskHuman(func(c *bothy.Ctx, in ReadingID) string {
+  			r, ok := readings.Get(c, in.ID)
+  			if !ok {
+  				return "Remove a reading that does not exist now."
+  			}
+  			return "Remove the reading reading " + r.ID + "."
+  		}))
+
+  	app.Page("/readings", "Readings", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+  		return c.View("readings.html", readings.Grid(c, bothy.Grid[Reading]{
+  			Caption: "Readings",
+  			Sort:    "-created",
+  			Columns: []bothy.Column[Reading]{
+  				{Title: "Reading", Cell: func(r bothy.Row[Reading]) any { return h.Link(h.Href("/readings/"+r.ID), "Open") }},
+  				{Title: "Value", Sort: "value", Number: true, Cell: func(r bothy.Row[Reading]) any { return r.Data.Value }},
+  				{Title: "Taken", Sort: "taken", Cell: func(r bothy.Row[Reading]) any { return r.Data.Taken }},
+  			},
+  			Empty: ui.Empty("No readings yet", "Use “Add reading” to make the first one."),
+  		}))
+  	})
+  	app.Page("/readings/{id}", "Reading", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+  		r, ok := readings.Get(c, c.Param("id"))
+  		if !ok {
+  			return nil, bothy.Fail(404, "This reading does not exist.")
+  		}
+  		return c.View("reading.html", r)
+  	})
+  	return readings
+  }
+
+New file views/readings.html
+  <div class="head">
+  	<h1>Readings</h1>
+  	{{dialog "Add reading" "add_reading" (class "stack")}}
+  </div>
+
+  {{node .}}
+
+New file views/reading.html
+  <p><a href="/readings">Readings</a></p>
+
+  <div class="head">
+  	<h1>Reading</h1>
+  	{{dialog "Remove" "remove_reading" (fix "id" .ID) (button "Remove reading") (say "Remove this reading? You cannot undo this.") (class "danger")}}
+  </div>
+
+  <div class="card">
+  	{{form "change_reading"
+  		(fix "id" .ID)
+  		(fill "value" (print .Data.Value))
+  		(fill "taken" .Data.Taken)
+  		(fill "trip" .Data.Trip)
+  		(button "Save changes")}}
+  </div>
+
+  <p class="quiet">Added {{time .Created}}</p>
+
+New file readings_test.go
+  package main
+
+  import (
+  	"encoding/json"
+  	"html"
+  	"io"
+  	"net/http"
+  	"net/http/cookiejar"
+  	"net/http/httptest"
+  	"net/url"
+  	"os"
+  	"regexp"
+  	"strings"
+  	"testing"
+
+  	"bothy"
+  )
+
+  // TestReadings tests the view readings through its API and its pages. bothy wrote the
+  // first version. Add your own rules, at the limit and one step after it.
+  func TestReadings(t *testing.T) {
+  	app := bothy.NewWith(bothy.Config{Name: "Test", DataDir: t.TempDir()})
+  	defer app.Close()
+  	accounts := bothy.AddAccounts(app)
+  	tripsTable := bothy.OpenTable[Trip](app, "trips")
+  	readings := addReadings(app)
+  	app.Templates(os.DirFS("."), "views")
+
+  	ann := readingsPerson(t, accounts, "ann", false)
+  	app.Tokens = func(token string) (bothy.User, bool) {
+  		switch token {
+  		case "ann":
+  			return bothy.User{ID: ann}, true
+  		}
+  		return bothy.User{}, false
+  	}
+  	server := httptest.NewServer(app.Handler())
+  	defer server.Close()
+  	parentRowTrips, err := tripsTable.Add(nil, Trip{})
+  	if err != nil {
+  		t.Fatal(err)
+  	}
+  	parentTrips := parentRowTrips.ID
+
+  	add := map[string]any{"value": 0, "taken": "2027-01-31", "trip": parentTrips}
+  	if code, res := readingsCall(t, server.URL, "", "add_reading", add); code != 401 {
+  		t.Errorf("a program without a token: %d %v, want 401", code, res)
+  	}
+  	code, res := readingsCall(t, server.URL, "ann", "add_reading", add)
+  	if code != 200 {
+  		t.Fatalf("add_reading: %d %v", code, res)
+  	}
+  	id, _ := res["id"].(string)
+
+  	change := map[string]any{"id": id, "value": 0, "taken": "2027-02-28", "trip": parentTrips}
+  	if code, res := readingsCall(t, server.URL, "ann", "change_reading", change); code != 200 {
+  		t.Fatalf("change_reading: %d %v", code, res)
+  	}
+
+  	// A program must ask a person before it removes a reading. Nothing changes until then.
+  	if code, res := readingsCall(t, server.URL, "ann", "remove_reading", map[string]any{"id": id}); code != 202 {
+  		t.Errorf("remove_reading: %d %v, want 202", code, res)
+  	}
+  	if readings.Count(nil, "id = ?", id) != 1 {
+  		t.Error("the reading went before a person approved")
+  	}
+
+  	// The pages, as a person who signs in sees them.
+  	client := readingsSignIn(t, server.URL, "ann")
+  	for _, path := range []string{"/readings", "/readings/" + id} {
+  		res, err := client.Get(server.URL + path)
+  		if err != nil {
+  			t.Fatal(err)
+  		}
+  		page, _ := io.ReadAll(res.Body)
+  		res.Body.Close()
+  		if res.StatusCode != 200 {
+  			t.Errorf("%s: status %d. The log above has the reason.", path, res.StatusCode)
+  		}
+  		if !strings.Contains(string(page), id) {
+  			t.Errorf("%s does not show the reading", path)
+  		}
+  	}
+  }
+
+  // readingsCall calls an action through the JSON API, as a program does.
+  func readingsCall(t *testing.T, base, token, action string, in map[string]any) (int, map[string]any) {
+  	t.Helper()
+  	body, _ := json.Marshal(in)
+  	req, _ := http.NewRequest("POST", base+"/api/"+action, strings.NewReader(string(body)))
+  	req.Header.Set("Content-Type", "application/json")
+  	if token != "" {
+  		req.Header.Set("Authorization", "Bearer "+token)
+  	}
+  	res, err := http.DefaultClient.Do(req)
+  	if err != nil {
+  		t.Fatal(err)
+  	}
+  	defer res.Body.Close()
+  	var out map[string]any
+  	json.NewDecoder(res.Body).Decode(&out)
+  	if r, ok := out["result"].(map[string]any); ok {
+  		return res.StatusCode, r
+  	}
+  	return res.StatusCode, out
+  }
+
+  // readingsPerson makes an account with the password "password-for-tests", and gives its ID.
+  func readingsPerson(t *testing.T, accounts *bothy.Accounts, name string, admin bool) string {
+  	t.Helper()
+  	r, err := accounts.People.Add(nil, bothy.Account{Name: name, Admin: admin, Password: bothy.HashPassword("password-for-tests"), Session: name})
+  	if err != nil {
+  		t.Fatal(err)
+  	}
+  	return r.ID
+  }
+
+  var readingsHidden = regexp.MustCompile(`<input type="hidden" name="([^"]+)" value="([^"]*)"`)
+
+  // readingsSignIn signs in with the form of the app, as a person does, and gives a
+  // client with the session.
+  func readingsSignIn(t *testing.T, base, name string) *http.Client {
+  	t.Helper()
+  	jar, _ := cookiejar.New(nil)
+  	client := &http.Client{Jar: jar}
+  	res, err := client.Get(base + "/sign-in")
+  	if err != nil {
+  		t.Fatal(err)
+  	}
+  	page, _ := io.ReadAll(res.Body)
+  	res.Body.Close()
+  	form := url.Values{"name": {name}, "password": {"password-for-tests"}}
+  	for _, m := range readingsHidden.FindAllStringSubmatch(string(page), -1) {
+  		form.Set(html.UnescapeString(m[1]), html.UnescapeString(m[2]))
+  	}
+  	req, _ := http.NewRequest("POST", base+"/do/sign_in", strings.NewReader(form.Encode()))
+  	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+  	req.Header.Set("Origin", base)
+  	if res, err = client.Do(req); err != nil {
+  		t.Fatal(err)
+  	}
+  	res.Body.Close()
+  	if u, _ := url.Parse(base); len(jar.Cookies(u)) == 0 {
+  		t.Fatalf("%s cannot sign in: %d", name, res.StatusCode)
+  	}
+  	return client
+  }
+
+New file views.go
+  package main
+
+  import "embed"
+
+  // views holds the HTML templates. They are in the program, so the app stays one file.
+  //
+  //go:embed views
+  var views embed.FS
+
+Change main.go
+  -   18      app.Menu = []string{"/trips"}
+  +   18      app.Menu = []string{"/trips", "/readings"}
+  +   23      app.Templates(views, "views")
+  +   24      addReadings(app)
+
+Wrote readings.go, views/readings.html, views/reading.html, readings_test.go, views.go and main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+  go test -run ^TestReadings$ . correct
+exit 0
+=== main.go
+// A small app for the tests of bothy.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Name   string `max:"80"`
+	Leaves string `kind:"date"`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips", "/readings"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+	})
+	app.Templates(views, "views")
+	addReadings(app)
+	app.Run()
+}
+=== readings.go
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+	"bothy/ui"
+)
+
+// Reading is one row of the table readings.
+type Reading struct {
+	Value float64 `min:"0" max:"99.5"`
+	Taken string  `kind:"date"`
+	Trip  string  `ref:"trips cascade"`
+}
+
+// ReadingID names one reading.
+type ReadingID struct {
+	ID string `max:"40"`
+}
+
+// ReadingChange is the input of change_reading: the ID and all fields.
+type ReadingChange struct {
+	ID   string  `max:"40"`
+	Data Reading `inline:""`
+}
+
+// addReadings declares the view readings: the table, its actions and its pages.
+// bothy wrote the first version from this sentence:
+//
+//	bothy create view readings with value as decimal from 0 to 99.5, taken as date, trip as part of trips
+func addReadings(app *bothy.App) *bothy.Table[Reading] {
+	readings := bothy.OpenTable[Reading](app, "readings")
+
+	bothy.Action(app, "add_reading", "Add a reading.", bothy.SignedIn,
+		func(c *bothy.Ctx, in Reading) (bothy.Row[Reading], error) {
+			r, err := readings.Add(c, in)
+			if err == nil {
+				c.Toast("Added reading " + r.ID + ".")
+			}
+			return r, err
+		})
+	bothy.Action(app, "change_reading", "Change a reading. Send all fields. An optional field that you leave out becomes empty.", bothy.SignedIn,
+		func(c *bothy.Ctx, in ReadingChange) (bothy.Row[Reading], error) {
+			r, err := readings.Change(c, in.ID, func(v *Reading) error {
+				v.Value = in.Data.Value
+				v.Taken = in.Data.Taken
+				v.Trip = in.Data.Trip
+				return nil
+			})
+			if err == nil {
+				c.Toast("Saved reading " + r.ID + ".")
+			}
+			return r, err
+		})
+	bothy.Action(app, "remove_reading", "Remove a reading.", bothy.SignedIn,
+		func(c *bothy.Ctx, in ReadingID) (bothy.Row[Reading], error) {
+			r, err := readings.Remove(c, in.ID)
+			if err == nil {
+				c.Toast("Removed reading " + r.ID + ".")
+				c.GoTo("/readings")
+			}
+			return r, err
+		},
+		// A program must ask a person first. The sentence names the reading, so the person knows what goes.
+		bothy.AskHuman(func(c *bothy.Ctx, in ReadingID) string {
+			r, ok := readings.Get(c, in.ID)
+			if !ok {
+				return "Remove a reading that does not exist now."
+			}
+			return "Remove the reading reading " + r.ID + "."
+		}))
+
+	app.Page("/readings", "Readings", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		return c.View("readings.html", readings.Grid(c, bothy.Grid[Reading]{
+			Caption: "Readings",
+			Sort:    "-created",
+			Columns: []bothy.Column[Reading]{
+				{Title: "Reading", Cell: func(r bothy.Row[Reading]) any { return h.Link(h.Href("/readings/"+r.ID), "Open") }},
+				{Title: "Value", Sort: "value", Number: true, Cell: func(r bothy.Row[Reading]) any { return r.Data.Value }},
+				{Title: "Taken", Sort: "taken", Cell: func(r bothy.Row[Reading]) any { return r.Data.Taken }},
+			},
+			Empty: ui.Empty("No readings yet", "Use “Add reading” to make the first one."),
+		}))
+	})
+	app.Page("/readings/{id}", "Reading", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		r, ok := readings.Get(c, c.Param("id"))
+		if !ok {
+			return nil, bothy.Fail(404, "This reading does not exist.")
+		}
+		return c.View("reading.html", r)
+	})
+	return readings
+}
+=== readings_test.go
+package main
+
+import (
+	"encoding/json"
+	"html"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+
+	"bothy"
+)
+
+// TestReadings tests the view readings through its API and its pages. bothy wrote the
+// first version. Add your own rules, at the limit and one step after it.
+func TestReadings(t *testing.T) {
+	app := bothy.NewWith(bothy.Config{Name: "Test", DataDir: t.TempDir()})
+	defer app.Close()
+	accounts := bothy.AddAccounts(app)
+	tripsTable := bothy.OpenTable[Trip](app, "trips")
+	readings := addReadings(app)
+	app.Templates(os.DirFS("."), "views")
+
+	ann := readingsPerson(t, accounts, "ann", false)
+	app.Tokens = func(token string) (bothy.User, bool) {
+		switch token {
+		case "ann":
+			return bothy.User{ID: ann}, true
+		}
+		return bothy.User{}, false
+	}
+	server := httptest.NewServer(app.Handler())
+	defer server.Close()
+	parentRowTrips, err := tripsTable.Add(nil, Trip{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentTrips := parentRowTrips.ID
+
+	add := map[string]any{"value": 0, "taken": "2027-01-31", "trip": parentTrips}
+	if code, res := readingsCall(t, server.URL, "", "add_reading", add); code != 401 {
+		t.Errorf("a program without a token: %d %v, want 401", code, res)
+	}
+	code, res := readingsCall(t, server.URL, "ann", "add_reading", add)
+	if code != 200 {
+		t.Fatalf("add_reading: %d %v", code, res)
+	}
+	id, _ := res["id"].(string)
+
+	change := map[string]any{"id": id, "value": 0, "taken": "2027-02-28", "trip": parentTrips}
+	if code, res := readingsCall(t, server.URL, "ann", "change_reading", change); code != 200 {
+		t.Fatalf("change_reading: %d %v", code, res)
+	}
+
+	// A program must ask a person before it removes a reading. Nothing changes until then.
+	if code, res := readingsCall(t, server.URL, "ann", "remove_reading", map[string]any{"id": id}); code != 202 {
+		t.Errorf("remove_reading: %d %v, want 202", code, res)
+	}
+	if readings.Count(nil, "id = ?", id) != 1 {
+		t.Error("the reading went before a person approved")
+	}
+
+	// The pages, as a person who signs in sees them.
+	client := readingsSignIn(t, server.URL, "ann")
+	for _, path := range []string{"/readings", "/readings/" + id} {
+		res, err := client.Get(server.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != 200 {
+			t.Errorf("%s: status %d. The log above has the reason.", path, res.StatusCode)
+		}
+		if !strings.Contains(string(page), id) {
+			t.Errorf("%s does not show the reading", path)
+		}
+	}
+}
+
+// readingsCall calls an action through the JSON API, as a program does.
+func readingsCall(t *testing.T, base, token, action string, in map[string]any) (int, map[string]any) {
+	t.Helper()
+	body, _ := json.Marshal(in)
+	req, _ := http.NewRequest("POST", base+"/api/"+action, strings.NewReader(string(body)))
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var out map[string]any
+	json.NewDecoder(res.Body).Decode(&out)
+	if r, ok := out["result"].(map[string]any); ok {
+		return res.StatusCode, r
+	}
+	return res.StatusCode, out
+}
+
+// readingsPerson makes an account with the password "password-for-tests", and gives its ID.
+func readingsPerson(t *testing.T, accounts *bothy.Accounts, name string, admin bool) string {
+	t.Helper()
+	r, err := accounts.People.Add(nil, bothy.Account{Name: name, Admin: admin, Password: bothy.HashPassword("password-for-tests"), Session: name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r.ID
+}
+
+var readingsHidden = regexp.MustCompile(`<input type="hidden" name="([^"]+)" value="([^"]*)"`)
+
+// readingsSignIn signs in with the form of the app, as a person does, and gives a
+// client with the session.
+func readingsSignIn(t *testing.T, base, name string) *http.Client {
+	t.Helper()
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+	res, err := client.Get(base + "/sign-in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	form := url.Values{"name": {name}, "password": {"password-for-tests"}}
+	for _, m := range readingsHidden.FindAllStringSubmatch(string(page), -1) {
+		form.Set(html.UnescapeString(m[1]), html.UnescapeString(m[2]))
+	}
+	req, _ := http.NewRequest("POST", base+"/do/sign_in", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", base)
+	if res, err = client.Do(req); err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if u, _ := url.Parse(base); len(jar.Cookies(u)) == 0 {
+		t.Fatalf("%s cannot sign in: %d", name, res.StatusCode)
+	}
+	return client
+}
+=== views/reading.html
+<p><a href="/readings">Readings</a></p>
+
+<div class="head">
+	<h1>Reading</h1>
+	{{dialog "Remove" "remove_reading" (fix "id" .ID) (button "Remove reading") (say "Remove this reading? You cannot undo this.") (class "danger")}}
+</div>
+
+<div class="card">
+	{{form "change_reading"
+		(fix "id" .ID)
+		(fill "value" (print .Data.Value))
+		(fill "taken" .Data.Taken)
+		(fill "trip" .Data.Trip)
+		(button "Save changes")}}
+</div>
+
+<p class="quiet">Added {{time .Created}}</p>
+=== views/readings.html
+<div class="head">
+	<h1>Readings</h1>
+	{{dialog "Add reading" "add_reading" (class "stack")}}
+</div>
+
+{{node .}}
+=== views.go
+package main
+
+import "embed"
+
+// views holds the HTML templates. They are in the program, so the app stays one file.
+//
+//go:embed views
+var views embed.FS

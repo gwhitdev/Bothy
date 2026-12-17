@@ -2,37 +2,7 @@
 $ bothy create section notes with text as long text --in APP --yes
 ---
 bothy create section notes with text as long text
-
-Plan for APP.
-
-New file notes.go
-  package main
-
-  import "bothy"
-
-  // Note is one row of the table notes.
-  type Note struct {
-  	Text string `kind:"long" max:"5000"`
-  }
-
-  // addNotes declares the table notes. bothy wrote the first version from this sentence:
-  //
-  //	bothy create section notes with text as long text
-  func addNotes(app *bothy.App) *bothy.Table[Note] {
-  	return bothy.Manage[Note](app, "/notes", "Notes", "notes", bothy.SignedIn)
-  }
-
-Change main.go
-  +    8      app.Menu = []string{"/notes"}
-  +    9      addNotes(app)
-
-Notes
-  The app has no accounts, so nobody can sign in to use this section. Add bothy.AddAccounts(app) to main.
-
-Checks
-  go vet .               correct
-  go run . describe      failed
-    panic: bothy: AskHuman needs App.Users, because a person must sign in to decide
-A check failed. Each file is back as it was.
-exit 1
+The app has no accounts, and a person must sign in to approve a remove.
+Bothy stops such an app at the start. Add bothy.AddAccounts(app) to main, or set app.Users, then try again.
+exit 2
 === no file changed

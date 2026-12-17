@@ -6,5 +6,5 @@ app.Every(time.Hour, "old ideas", func(c *bothy.Ctx) error {
 	return nil
 })
 
-Nothing is written. This version of bothy writes code for create table, create section, add field and rename field.
+Nothing is written. This version of bothy writes code for create view, create table, create section, add field and rename field.
 exit 0

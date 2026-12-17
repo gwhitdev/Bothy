@@ -1,19 +1,296 @@
-$ bothy create a new view trips with name unique, leaves as date labelled "Leaves on", status as Idea or Booked or Complete
+@ basic
+$ bothy create a new view packs with name unique, leaves as date labelled "Leaves on", status as Idea or Booked or Complete --in APP
 ---
-bothy create view trips with name unique, leaves as date labelled "Leaves on", status as Idea or Booked or Complete
+bothy create view packs with name unique, leaves as date labelled "Leaves on", status as Idea or Booked or Complete
 
-type Trip struct {
-	Name   string `max:"200" unique:"nocase"`
-	Leaves string `kind:"date" label:"Leaves on"`
-	Status string `options:"Idea|Booked|Complete"`
-}
+Plan for APP.
 
-Table    trips
-Who      bothy.SignedIn
-Actions  add_trip, change_trip, remove_trip
-         remove_trip asks a person first when a program calls it.
-Pages    /trips, /trips/{id}
-Files    trips.go, views/trips.html, views/trip.html, trips_test.go
+New file packs.go
+  package main
 
-Nothing is written. This version of bothy writes code for create table, create section, add field and rename field.
+  import (
+  	"bothy"
+  	"bothy/h"
+  	"bothy/ui"
+  )
+
+  // Pack is one row of the table packs.
+  type Pack struct {
+  	Name   string `max:"200" unique:"nocase"`
+  	Leaves string `kind:"date" label:"Leaves on"`
+  	Status string `options:"Idea|Booked|Complete"`
+  }
+
+  // PackID names one pack.
+  type PackID struct {
+  	ID string `max:"40"`
+  }
+
+  // PackChange is the input of change_pack: the ID and all fields.
+  type PackChange struct {
+  	ID   string `max:"40"`
+  	Data Pack   `inline:""`
+  }
+
+  // addPacks declares the view packs: the table, its actions and its pages.
+  // bothy wrote the first version from this sentence:
+  //
+  //	bothy create view packs with name unique, leaves as date labelled "Leaves on", status as Idea or Booked or Complete
+  func addPacks(app *bothy.App) *bothy.Table[Pack] {
+  	packs := bothy.OpenTable[Pack](app, "packs")
+
+  	bothy.Action(app, "add_pack", "Add a pack.", bothy.SignedIn,
+  		func(c *bothy.Ctx, in Pack) (bothy.Row[Pack], error) {
+  			r, err := packs.Add(c, in)
+  			if err == nil {
+  				c.Toast("Added “" + r.Data.Name + "”.")
+  			}
+  			return r, err
+  		})
+  	bothy.Action(app, "change_pack", "Change a pack. Send all fields. An optional field that you leave out becomes empty.", bothy.SignedIn,
+  		func(c *bothy.Ctx, in PackChange) (bothy.Row[Pack], error) {
+  			r, err := packs.Change(c, in.ID, func(v *Pack) error {
+  				v.Name = in.Data.Name
+  				v.Leaves = in.Data.Leaves
+  				v.Status = in.Data.Status
+  				return nil
+  			})
+  			if err == nil {
+  				c.Toast("Saved “" + r.Data.Name + "”.")
+  			}
+  			return r, err
+  		})
+  	bothy.Action(app, "remove_pack", "Remove a pack.", bothy.SignedIn,
+  		func(c *bothy.Ctx, in PackID) (bothy.Row[Pack], error) {
+  			r, err := packs.Remove(c, in.ID)
+  			if err == nil {
+  				c.Toast("Removed “" + r.Data.Name + "”.")
+  				c.GoTo("/packs")
+  			}
+  			return r, err
+  		},
+  		// A program must ask a person first. The sentence names the pack, so the person knows what goes.
+  		bothy.AskHuman(func(c *bothy.Ctx, in PackID) string {
+  			r, ok := packs.Get(c, in.ID)
+  			if !ok {
+  				return "Remove a pack that does not exist now."
+  			}
+  			return "Remove the pack “" + r.Data.Name + "”."
+  		}))
+
+  	app.Page("/packs", "Packs", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+  		return c.View("packs.html", packs.Grid(c, bothy.Grid[Pack]{
+  			Caption: "Packs",
+  			Search:  []string{"name"},
+  			Sort:    "name",
+  			Columns: []bothy.Column[Pack]{
+  				{Title: "Name", Sort: "name", Cell: func(r bothy.Row[Pack]) any { return h.Link(h.Href("/packs/"+r.ID), r.Data.Name) }},
+  				{Title: "Leaves on", Sort: "leaves", Cell: func(r bothy.Row[Pack]) any { return r.Data.Leaves }},
+  				{Title: "Status", Sort: "status", Cell: func(r bothy.Row[Pack]) any { return ui.Badge(ui.Neutral, r.Data.Status) }},
+  			},
+  			Empty: ui.Empty("No packs yet", "Use “Add pack” to make the first one."),
+  		}))
+  	})
+  	app.Page("/packs/{id}", "Pack", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+  		r, ok := packs.Get(c, c.Param("id"))
+  		if !ok {
+  			return nil, bothy.Fail(404, "This pack does not exist.")
+  		}
+  		c.Title(r.Data.Name)
+  		return c.View("pack.html", r)
+  	})
+  	return packs
+  }
+
+New file views/packs.html
+  <div class="head">
+  	<h1>Packs</h1>
+  	{{dialog "Add pack" "add_pack" (class "stack")}}
+  </div>
+
+  {{node .}}
+
+New file views/pack.html
+  <p><a href="/packs">Packs</a></p>
+
+  <div class="head">
+  	<h1>{{.Data.Name}}</h1>
+  	{{dialog "Remove" "remove_pack" (fix "id" .ID) (button "Remove pack") (say (print "Remove “" .Data.Name "”? You cannot undo this.")) (class "danger")}}
+  </div>
+
+  <div class="card">
+  	{{form "change_pack"
+  		(fix "id" .ID)
+  		(fill "name" .Data.Name)
+  		(fill "leaves" .Data.Leaves)
+  		(fill "status" .Data.Status)
+  		(button "Save changes")}}
+  </div>
+
+  <p class="quiet">Added {{time .Created}}</p>
+
+New file packs_test.go
+  package main
+
+  import (
+  	"encoding/json"
+  	"html"
+  	"io"
+  	"net/http"
+  	"net/http/cookiejar"
+  	"net/http/httptest"
+  	"net/url"
+  	"os"
+  	"regexp"
+  	"strings"
+  	"testing"
+
+  	"bothy"
+  )
+
+  // TestPacks tests the view packs through its API and its pages. bothy wrote the
+  // first version. Add your own rules, at the limit and one step after it.
+  func TestPacks(t *testing.T) {
+  	app := bothy.NewWith(bothy.Config{Name: "Test", DataDir: t.TempDir()})
+  	defer app.Close()
+  	accounts := bothy.AddAccounts(app)
+  	packs := addPacks(app)
+  	app.Templates(os.DirFS("."), "views")
+
+  	ann := packsPerson(t, accounts, "ann", false)
+  	app.Tokens = func(token string) (bothy.User, bool) {
+  		switch token {
+  		case "ann":
+  			return bothy.User{ID: ann}, true
+  		}
+  		return bothy.User{}, false
+  	}
+  	server := httptest.NewServer(app.Handler())
+  	defer server.Close()
+
+  	add := map[string]any{"name": "First", "leaves": "2027-01-31", "status": "Idea"}
+  	if code, res := packsCall(t, server.URL, "", "add_pack", add); code != 401 {
+  		t.Errorf("a program without a token: %d %v, want 401", code, res)
+  	}
+  	code, res := packsCall(t, server.URL, "ann", "add_pack", add)
+  	if code != 200 {
+  		t.Fatalf("add_pack: %d %v", code, res)
+  	}
+  	id, _ := res["id"].(string)
+
+  	change := map[string]any{"id": id, "name": "Second", "leaves": "2027-02-28", "status": "Complete"}
+  	if code, res := packsCall(t, server.URL, "ann", "change_pack", change); code != 200 {
+  		t.Fatalf("change_pack: %d %v", code, res)
+  	}
+  	if r, _ := packs.Get(nil, id); r.Data.Name != change["name"] {
+  		t.Errorf("the change is not in the table: %v", r.Data)
+  	}
+
+  	// A program must ask a person before it removes a pack. Nothing changes until then.
+  	if code, res := packsCall(t, server.URL, "ann", "remove_pack", map[string]any{"id": id}); code != 202 {
+  		t.Errorf("remove_pack: %d %v, want 202", code, res)
+  	}
+  	if packs.Count(nil, "id = ?", id) != 1 {
+  		t.Error("the pack went before a person approved")
+  	}
+
+  	// The pages, as a person who signs in sees them.
+  	client := packsSignIn(t, server.URL, "ann")
+  	for _, path := range []string{"/packs", "/packs/" + id} {
+  		res, err := client.Get(server.URL + path)
+  		if err != nil {
+  			t.Fatal(err)
+  		}
+  		page, _ := io.ReadAll(res.Body)
+  		res.Body.Close()
+  		if res.StatusCode != 200 {
+  			t.Errorf("%s: status %d. The log above has the reason.", path, res.StatusCode)
+  		}
+  		if !strings.Contains(string(page), html.EscapeString(change["name"].(string))) {
+  			t.Errorf("%s does not show the pack", path)
+  		}
+  	}
+  }
+
+  // packsCall calls an action through the JSON API, as a program does.
+  func packsCall(t *testing.T, base, token, action string, in map[string]any) (int, map[string]any) {
+  	t.Helper()
+  	body, _ := json.Marshal(in)
+  	req, _ := http.NewRequest("POST", base+"/api/"+action, strings.NewReader(string(body)))
+  	req.Header.Set("Content-Type", "application/json")
+  	if token != "" {
+  		req.Header.Set("Authorization", "Bearer "+token)
+  	}
+  	res, err := http.DefaultClient.Do(req)
+  	if err != nil {
+  		t.Fatal(err)
+  	}
+  	defer res.Body.Close()
+  	var out map[string]any
+  	json.NewDecoder(res.Body).Decode(&out)
+  	if r, ok := out["result"].(map[string]any); ok {
+  		return res.StatusCode, r
+  	}
+  	return res.StatusCode, out
+  }
+
+  // packsPerson makes an account with the password "password-for-tests", and gives its ID.
+  func packsPerson(t *testing.T, accounts *bothy.Accounts, name string, admin bool) string {
+  	t.Helper()
+  	r, err := accounts.People.Add(nil, bothy.Account{Name: name, Admin: admin, Password: bothy.HashPassword("password-for-tests"), Session: name})
+  	if err != nil {
+  		t.Fatal(err)
+  	}
+  	return r.ID
+  }
+
+  var packsHidden = regexp.MustCompile(`<input type="hidden" name="([^"]+)" value="([^"]*)"`)
+
+  // packsSignIn signs in with the form of the app, as a person does, and gives a
+  // client with the session.
+  func packsSignIn(t *testing.T, base, name string) *http.Client {
+  	t.Helper()
+  	jar, _ := cookiejar.New(nil)
+  	client := &http.Client{Jar: jar}
+  	res, err := client.Get(base + "/sign-in")
+  	if err != nil {
+  		t.Fatal(err)
+  	}
+  	page, _ := io.ReadAll(res.Body)
+  	res.Body.Close()
+  	form := url.Values{"name": {name}, "password": {"password-for-tests"}}
+  	for _, m := range packsHidden.FindAllStringSubmatch(string(page), -1) {
+  		form.Set(html.UnescapeString(m[1]), html.UnescapeString(m[2]))
+  	}
+  	req, _ := http.NewRequest("POST", base+"/do/sign_in", strings.NewReader(form.Encode()))
+  	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+  	req.Header.Set("Origin", base)
+  	if res, err = client.Do(req); err != nil {
+  		t.Fatal(err)
+  	}
+  	res.Body.Close()
+  	if u, _ := url.Parse(base); len(jar.Cookies(u)) == 0 {
+  		t.Fatalf("%s cannot sign in: %d", name, res.StatusCode)
+  	}
+  	return client
+  }
+
+New file views.go
+  package main
+
+  import "embed"
+
+  // views holds the HTML templates. They are in the program, so the app stays one file.
+  //
+  //go:embed views
+  var views embed.FS
+
+Change main.go
+  -   18      app.Menu = []string{"/trips"}
+  +   18      app.Menu = []string{"/trips", "/packs"}
+  +   23      app.Templates(views, "views")
+  +   24      addPacks(app)
+
+Nothing is written. Add --yes to write these files.
 exit 0
+=== no file changed

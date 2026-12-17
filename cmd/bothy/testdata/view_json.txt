@@ -1,25 +1,66 @@
-$ bothy create view trips with name --json
+@ basic
+$ bothy create view packs with name --in APP --json
 ---
 {
   "result": {
-    "verb": "create",
-    "noun": "view",
-    "name": "trips",
-    "singular": "trip",
-    "type": "Trip",
-    "title": "Trips",
-    "policy": "bothy.SignedIn",
-    "fields": [
-      {
-        "name": "name",
-        "go": "Name",
-        "go_type": "string",
-        "tag": "max:\"200\"",
-        "words": "name"
-      }
-    ],
-    "sentence": "bothy create view trips with name",
-    "code": "type Trip struct {\n\tName string `max:\"200\"`\n}\n"
+    "plan": {
+      "app": "APP",
+      "files": [
+        {
+          "path": "packs.go",
+          "change": "new",
+          "content": "package main\n\nimport (\n\t\"bothy\"\n\t\"bothy/h\"\n\t\"bothy/ui\"\n)\n\n// Pack is one row of the table packs.\ntype Pack struct {\n\tName string `max:\"200\"`\n}\n\n// PackID names one pack.\ntype PackID struct {\n\tID string `max:\"40\"`\n}\n\n// PackChange is the input of change_pack: the ID and all fields.\ntype PackChange struct {\n\tID   string `max:\"40\"`\n\tData Pack   `inline:\"\"`\n}\n\n// addPacks declares the view packs: the table, its actions and its pages.\n// bothy wrote the first version from this sentence:\n//\n//\tbothy create view packs with name\nfunc addPacks(app *bothy.App) *bothy.Table[Pack] {\n\tpacks := bothy.OpenTable[Pack](app, \"packs\")\n\n\tbothy.Action(app, \"add_pack\", \"Add a pack.\", bothy.SignedIn,\n\t\tfunc(c *bothy.Ctx, in Pack) (bothy.Row[Pack], error) {\n\t\t\tr, err := packs.Add(c, in)\n\t\t\tif err == nil {\n\t\t\t\tc.Toast(\"Added “\" + r.Data.Name + \"”.\")\n\t\t\t}\n\t\t\treturn r, err\n\t\t})\n\tbothy.Action(app, \"change_pack\", \"Change a pack. Send all fields. An optional field that you leave out becomes empty.\", bothy.SignedIn,\n\t\tfunc(c *bothy.Ctx, in PackChange) (bothy.Row[Pack], error) {\n\t\t\tr, err := packs.Change(c, in.ID, func(v *Pack) error {\n\t\t\t\tv.Name = in.Data.Name\n\t\t\t\treturn nil\n\t\t\t})\n\t\t\tif err == nil {\n\t\t\t\tc.Toast(\"Saved “\" + r.Data.Name + \"”.\")\n\t\t\t}\n\t\t\treturn r, err\n\t\t})\n\tbothy.Action(app, \"remove_pack\", \"Remove a pack.\", bothy.SignedIn,\n\t\tfunc(c *bothy.Ctx, in PackID) (bothy.Row[Pack], error) {\n\t\t\tr, err := packs.Remove(c, in.ID)\n\t\t\tif err == nil {\n\t\t\t\tc.Toast(\"Removed “\" + r.Data.Name + \"”.\")\n\t\t\t\tc.GoTo(\"/packs\")\n\t\t\t}\n\t\t\treturn r, err\n\t\t},\n\t\t// A program must ask a person first. The sentence names the pack, so the person knows what goes.\n\t\tbothy.AskHuman(func(c *bothy.Ctx, in PackID) string {\n\t\t\tr, ok := packs.Get(c, in.ID)\n\t\t\tif !ok {\n\t\t\t\treturn \"Remove a pack that does not exist now.\"\n\t\t\t}\n\t\t\treturn \"Remove the pack “\" + r.Data.Name + \"”.\"\n\t\t}))\n\n\tapp.Page(\"/packs\", \"Packs\", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {\n\t\treturn c.View(\"packs.html\", packs.Grid(c, bothy.Grid[Pack]{\n\t\t\tCaption: \"Packs\",\n\t\t\tSearch:  []string{\"name\"},\n\t\t\tSort:    \"name\",\n\t\t\tColumns: []bothy.Column[Pack]{\n\t\t\t\t{Title: \"Name\", Sort: \"name\", Cell: func(r bothy.Row[Pack]) any { return h.Link(h.Href(\"/packs/\"+r.ID), r.Data.Name) }},\n\t\t\t},\n\t\t\tEmpty: ui.Empty(\"No packs yet\", \"Use “Add pack” to make the first one.\"),\n\t\t}))\n\t})\n\tapp.Page(\"/packs/{id}\", \"Pack\", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {\n\t\tr, ok := packs.Get(c, c.Param(\"id\"))\n\t\tif !ok {\n\t\t\treturn nil, bothy.Fail(404, \"This pack does not exist.\")\n\t\t}\n\t\tc.Title(r.Data.Name)\n\t\treturn c.View(\"pack.html\", r)\n\t})\n\treturn packs\n}\n"
+        },
+        {
+          "path": "views/packs.html",
+          "change": "new",
+          "content": "<div class=\"head\">\n\t<h1>Packs</h1>\n\t{{dialog \"Add pack\" \"add_pack\" (class \"stack\")}}\n</div>\n\n{{node .}}\n"
+        },
+        {
+          "path": "views/pack.html",
+          "change": "new",
+          "content": "<p><a href=\"/packs\">Packs</a></p>\n\n<div class=\"head\">\n\t<h1>{{.Data.Name}}</h1>\n\t{{dialog \"Remove\" \"remove_pack\" (fix \"id\" .ID) (button \"Remove pack\") (say (print \"Remove “\" .Data.Name \"”? You cannot undo this.\")) (class \"danger\")}}\n</div>\n\n<div class=\"card\">\n\t{{form \"change_pack\"\n\t\t(fix \"id\" .ID)\n\t\t(fill \"name\" .Data.Name)\n\t\t(button \"Save changes\")}}\n</div>\n\n<p class=\"quiet\">Added {{time .Created}}</p>\n"
+        },
+        {
+          "path": "packs_test.go",
+          "change": "new",
+          "content": "package main\n\nimport (\n\t\"encoding/json\"\n\t\"html\"\n\t\"io\"\n\t\"net/http\"\n\t\"net/http/cookiejar\"\n\t\"net/http/httptest\"\n\t\"net/url\"\n\t\"os\"\n\t\"regexp\"\n\t\"strings\"\n\t\"testing\"\n\n\t\"bothy\"\n)\n\n// TestPacks tests the view packs through its API and its pages. bothy wrote the\n// first version. Add your own rules, at the limit and one step after it.\nfunc TestPacks(t *testing.T) {\n\tapp := bothy.NewWith(bothy.Config{Name: \"Test\", DataDir: t.TempDir()})\n\tdefer app.Close()\n\taccounts := bothy.AddAccounts(app)\n\tpacks := addPacks(app)\n\tapp.Templates(os.DirFS(\".\"), \"views\")\n\n\tann := packsPerson(t, accounts, \"ann\", false)\n\tapp.Tokens = func(token string) (bothy.User, bool) {\n\t\tswitch token {\n\t\tcase \"ann\":\n\t\t\treturn bothy.User{ID: ann}, true\n\t\t}\n\t\treturn bothy.User{}, false\n\t}\n\tserver := httptest.NewServer(app.Handler())\n\tdefer server.Close()\n\n\tadd := map[string]any{\"name\": \"First\"}\n\tif code, res := packsCall(t, server.URL, \"\", \"add_pack\", add); code != 401 {\n\t\tt.Errorf(\"a program without a token: %d %v, want 401\", code, res)\n\t}\n\tcode, res := packsCall(t, server.URL, \"ann\", \"add_pack\", add)\n\tif code != 200 {\n\t\tt.Fatalf(\"add_pack: %d %v\", code, res)\n\t}\n\tid, _ := res[\"id\"].(string)\n\n\tchange := map[string]any{\"id\": id, \"name\": \"Second\"}\n\tif code, res := packsCall(t, server.URL, \"ann\", \"change_pack\", change); code != 200 {\n\t\tt.Fatalf(\"change_pack: %d %v\", code, res)\n\t}\n\tif r, _ := packs.Get(nil, id); r.Data.Name != change[\"name\"] {\n\t\tt.Errorf(\"the change is not in the table: %v\", r.Data)\n\t}\n\n\t// A program must ask a person before it removes a pack. Nothing changes until then.\n\tif code, res := packsCall(t, server.URL, \"ann\", \"remove_pack\", map[string]any{\"id\": id}); code != 202 {\n\t\tt.Errorf(\"remove_pack: %d %v, want 202\", code, res)\n\t}\n\tif packs.Count(nil, \"id = ?\", id) != 1 {\n\t\tt.Error(\"the pack went before a person approved\")\n\t}\n\n\t// The pages, as a person who signs in sees them.\n\tclient := packsSignIn(t, server.URL, \"ann\")\n\tfor _, path := range []string{\"/packs\", \"/packs/\" + id} {\n\t\tres, err := client.Get(server.URL + path)\n\t\tif err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t\tpage, _ := io.ReadAll(res.Body)\n\t\tres.Body.Close()\n\t\tif res.StatusCode != 200 {\n\t\t\tt.Errorf(\"%s: status %d. The log above has the reason.\", path, res.StatusCode)\n\t\t}\n\t\tif !strings.Contains(string(page), html.EscapeString(change[\"name\"].(string))) {\n\t\t\tt.Errorf(\"%s does not show the pack\", path)\n\t\t}\n\t}\n}\n\n// packsCall calls an action through the JSON API, as a program does.\nfunc packsCall(t *testing.T, base, token, action string, in map[string]any) (int, map[string]any) {\n\tt.Helper()\n\tbody, _ := json.Marshal(in)\n\treq, _ := http.NewRequest(\"POST\", base+\"/api/\"+action, strings.NewReader(string(body)))\n\treq.Header.Set(\"Content-Type\", \"application/json\")\n\tif token != \"\" {\n\t\treq.Header.Set(\"Authorization\", \"Bearer \"+token)\n\t}\n\tres, err := http.DefaultClient.Do(req)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tdefer res.Body.Close()\n\tvar out map[string]any\n\tjson.NewDecoder(res.Body).Decode(&out)\n\tif r, ok := out[\"result\"].(map[string]any); ok {\n\t\treturn res.StatusCode, r\n\t}\n\treturn res.StatusCode, out\n}\n\n// packsPerson makes an account with the password \"password-for-tests\", and gives its ID.\nfunc packsPerson(t *testing.T, accounts *bothy.Accounts, name string, admin bool) string {\n\tt.Helper()\n\tr, err := accounts.People.Add(nil, bothy.Account{Name: name, Admin: admin, Password: bothy.HashPassword(\"password-for-tests\"), Session: name})\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\treturn r.ID\n}\n\nvar packsHidden = regexp.MustCompile(`<input type=\"hidden\" name=\"([^\"]+)\" value=\"([^\"]*)\"`)\n\n// packsSignIn signs in with the form of the app, as a person does, and gives a\n// client with the session.\nfunc packsSignIn(t *testing.T, base, name string) *http.Client {\n\tt.Helper()\n\tjar, _ := cookiejar.New(nil)\n\tclient := &http.Client{Jar: jar}\n\tres, err := client.Get(base + \"/sign-in\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tpage, _ := io.ReadAll(res.Body)\n\tres.Body.Close()\n\tform := url.Values{\"name\": {name}, \"password\": {\"password-for-tests\"}}\n\tfor _, m := range packsHidden.FindAllStringSubmatch(string(page), -1) {\n\t\tform.Set(html.UnescapeString(m[1]), html.UnescapeString(m[2]))\n\t}\n\treq, _ := http.NewRequest(\"POST\", base+\"/do/sign_in\", strings.NewReader(form.Encode()))\n\treq.Header.Set(\"Content-Type\", \"application/x-www-form-urlencoded\")\n\treq.Header.Set(\"Origin\", base)\n\tif res, err = client.Do(req); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tres.Body.Close()\n\tif u, _ := url.Parse(base); len(jar.Cookies(u)) == 0 {\n\t\tt.Fatalf(\"%s cannot sign in: %d\", name, res.StatusCode)\n\t}\n\treturn client\n}\n"
+        },
+        {
+          "path": "views.go",
+          "change": "new",
+          "content": "package main\n\nimport \"embed\"\n\n// views holds the HTML templates. They are in the program, so the app stays one file.\n//\n//go:embed views\nvar views embed.FS\n"
+        },
+        {
+          "path": "main.go",
+          "change": "change",
+          "content": "// A small app for the tests of bothy.\npackage main\n\nimport (\n\t\"bothy\"\n\t\"bothy/h\"\n)\n\ntype Trip struct {\n\tName   string `max:\"80\"`\n\tLeaves string `kind:\"date\"`\n}\n\nfunc main() {\n\tapp := bothy.New(\"Basic\")\n\tbothy.AddAccounts(app)\n\ttrips := bothy.Manage[Trip](app, \"/trips\", \"Trips\", \"trips\", bothy.SignedIn)\n\tapp.Menu = []string{\"/trips\", \"/packs\"}\n\tapp.Page(\"/\", \"Home\", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {\n\t\tfirst, _ := trips.First(c, \"1 order by name\")\n\t\treturn h.P(first.Data.Name, \" leaves on \", first.Data.Leaves), nil\n\t})\n\tapp.Templates(views, \"views\")\n\taddPacks(app)\n\tapp.Run()\n}\n",
+          "diff": "  -   18      app.Menu = []string{\"/trips\"}\n  +   18      app.Menu = []string{\"/trips\", \"/packs\"}\n  +   23      app.Templates(views, \"views\")\n  +   24      addPacks(app)\n"
+        }
+      ],
+      "written": false
+    },
+    "sentence": {
+      "verb": "create",
+      "noun": "view",
+      "name": "packs",
+      "singular": "pack",
+      "type": "Pack",
+      "title": "Packs",
+      "policy": "bothy.SignedIn",
+      "fields": [
+        {
+          "name": "name",
+          "go": "Name",
+          "go_type": "string",
+          "tag": "max:\"200\"",
+          "words": "name"
+        }
+      ],
+      "sentence": "bothy create view packs with name",
+      "code": "type Pack struct {\n\tName string `max:\"200\"`\n}\n"
+    }
   }
 }
 exit 0
+=== no file changed

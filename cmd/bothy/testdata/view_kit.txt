@@ -1,0 +1,593 @@
+@ basic
+$ bothy create view kit with item, grams as number --in APP --yes
+---
+bothy create view kit with item, grams as number
+
+Plan for APP.
+
+New file kit.go
+  package main
+
+  import (
+  	"bothy"
+  	"bothy/h"
+  	"bothy/ui"
+  )
+
+  // Kit is one row of the table kit.
+  type Kit struct {
+  	Item  string `max:"200"`
+  	Grams int
+  }
+
+  // KitID names one kit.
+  type KitID struct {
+  	ID string `max:"40"`
+  }
+
+  // KitChange is the input of change_kit: the ID and all fields.
+  type KitChange struct {
+  	ID   string `max:"40"`
+  	Data Kit    `inline:""`
+  }
+
+  // addKit declares the view kit: the table, its actions and its pages.
+  // bothy wrote the first version from this sentence:
+  //
+  //	bothy create view kit with item, grams as number
+  func addKit(app *bothy.App) *bothy.Table[Kit] {
+  	kit := bothy.OpenTable[Kit](app, "kit")
+
+  	bothy.Action(app, "add_kit", "Add a kit.", bothy.SignedIn,
+  		func(c *bothy.Ctx, in Kit) (bothy.Row[Kit], error) {
+  			r, err := kit.Add(c, in)
+  			if err == nil {
+  				c.Toast("Added “" + r.Data.Item + "”.")
+  			}
+  			return r, err
+  		})
+  	bothy.Action(app, "change_kit", "Change a kit. Send all fields. An optional field that you leave out becomes empty.", bothy.SignedIn,
+  		func(c *bothy.Ctx, in KitChange) (bothy.Row[Kit], error) {
+  			r, err := kit.Change(c, in.ID, func(v *Kit) error {
+  				v.Item = in.Data.Item
+  				v.Grams = in.Data.Grams
+  				return nil
+  			})
+  			if err == nil {
+  				c.Toast("Saved “" + r.Data.Item + "”.")
+  			}
+  			return r, err
+  		})
+  	bothy.Action(app, "remove_kit", "Remove a kit.", bothy.SignedIn,
+  		func(c *bothy.Ctx, in KitID) (bothy.Row[Kit], error) {
+  			r, err := kit.Remove(c, in.ID)
+  			if err == nil {
+  				c.Toast("Removed “" + r.Data.Item + "”.")
+  				c.GoTo("/kit")
+  			}
+  			return r, err
+  		},
+  		// A program must ask a person first. The sentence names the kit, so the person knows what goes.
+  		bothy.AskHuman(func(c *bothy.Ctx, in KitID) string {
+  			r, ok := kit.Get(c, in.ID)
+  			if !ok {
+  				return "Remove a kit that does not exist now."
+  			}
+  			return "Remove the kit “" + r.Data.Item + "”."
+  		}))
+
+  	app.Page("/kit", "Kit", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+  		return c.View("kit.html", kit.Grid(c, bothy.Grid[Kit]{
+  			Caption: "Kit",
+  			Search:  []string{"item"},
+  			Sort:    "item",
+  			Columns: []bothy.Column[Kit]{
+  				{Title: "Item", Sort: "item", Cell: func(r bothy.Row[Kit]) any { return h.Link(h.Href("/kit/"+r.ID), r.Data.Item) }},
+  				{Title: "Grams", Sort: "grams", Number: true, Cell: func(r bothy.Row[Kit]) any { return r.Data.Grams }},
+  			},
+  			Empty: ui.Empty("No kit yet", "Use “Add kit” to make the first one."),
+  		}))
+  	})
+  	app.Page("/kit/{id}", "Kit", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+  		r, ok := kit.Get(c, c.Param("id"))
+  		if !ok {
+  			return nil, bothy.Fail(404, "This kit does not exist.")
+  		}
+  		c.Title(r.Data.Item)
+  		return c.View("kit_one.html", r)
+  	})
+  	return kit
+  }
+
+New file views/kit.html
+  <div class="head">
+  	<h1>Kit</h1>
+  	{{dialog "Add kit" "add_kit" (class "stack")}}
+  </div>
+
+  {{node .}}
+
+New file views/kit_one.html
+  <p><a href="/kit">Kit</a></p>
+
+  <div class="head">
+  	<h1>{{.Data.Item}}</h1>
+  	{{dialog "Remove" "remove_kit" (fix "id" .ID) (button "Remove kit") (say (print "Remove “" .Data.Item "”? You cannot undo this.")) (class "danger")}}
+  </div>
+
+  <div class="card">
+  	{{form "change_kit"
+  		(fix "id" .ID)
+  		(fill "item" .Data.Item)
+  		(fill "grams" (print .Data.Grams))
+  		(button "Save changes")}}
+  </div>
+
+  <p class="quiet">Added {{time .Created}}</p>
+
+New file kit_test.go
+  package main
+
+  import (
+  	"encoding/json"
+  	"html"
+  	"io"
+  	"net/http"
+  	"net/http/cookiejar"
+  	"net/http/httptest"
+  	"net/url"
+  	"os"
+  	"regexp"
+  	"strings"
+  	"testing"
+
+  	"bothy"
+  )
+
+  // TestKit tests the view kit through its API and its pages. bothy wrote the
+  // first version. Add your own rules, at the limit and one step after it.
+  func TestKit(t *testing.T) {
+  	app := bothy.NewWith(bothy.Config{Name: "Test", DataDir: t.TempDir()})
+  	defer app.Close()
+  	accounts := bothy.AddAccounts(app)
+  	kit := addKit(app)
+  	app.Templates(os.DirFS("."), "views")
+
+  	ann := kitPerson(t, accounts, "ann", false)
+  	app.Tokens = func(token string) (bothy.User, bool) {
+  		switch token {
+  		case "ann":
+  			return bothy.User{ID: ann}, true
+  		}
+  		return bothy.User{}, false
+  	}
+  	server := httptest.NewServer(app.Handler())
+  	defer server.Close()
+
+  	add := map[string]any{"item": "First", "grams": 1}
+  	if code, res := kitCall(t, server.URL, "", "add_kit", add); code != 401 {
+  		t.Errorf("a program without a token: %d %v, want 401", code, res)
+  	}
+  	code, res := kitCall(t, server.URL, "ann", "add_kit", add)
+  	if code != 200 {
+  		t.Fatalf("add_kit: %d %v", code, res)
+  	}
+  	id, _ := res["id"].(string)
+
+  	change := map[string]any{"id": id, "item": "Second", "grams": 1}
+  	if code, res := kitCall(t, server.URL, "ann", "change_kit", change); code != 200 {
+  		t.Fatalf("change_kit: %d %v", code, res)
+  	}
+  	if r, _ := kit.Get(nil, id); r.Data.Item != change["item"] {
+  		t.Errorf("the change is not in the table: %v", r.Data)
+  	}
+
+  	// A program must ask a person before it removes a kit. Nothing changes until then.
+  	if code, res := kitCall(t, server.URL, "ann", "remove_kit", map[string]any{"id": id}); code != 202 {
+  		t.Errorf("remove_kit: %d %v, want 202", code, res)
+  	}
+  	if kit.Count(nil, "id = ?", id) != 1 {
+  		t.Error("the kit went before a person approved")
+  	}
+
+  	// The pages, as a person who signs in sees them.
+  	client := kitSignIn(t, server.URL, "ann")
+  	for _, path := range []string{"/kit", "/kit/" + id} {
+  		res, err := client.Get(server.URL + path)
+  		if err != nil {
+  			t.Fatal(err)
+  		}
+  		page, _ := io.ReadAll(res.Body)
+  		res.Body.Close()
+  		if res.StatusCode != 200 {
+  			t.Errorf("%s: status %d. The log above has the reason.", path, res.StatusCode)
+  		}
+  		if !strings.Contains(string(page), html.EscapeString(change["item"].(string))) {
+  			t.Errorf("%s does not show the kit", path)
+  		}
+  	}
+  }
+
+  // kitCall calls an action through the JSON API, as a program does.
+  func kitCall(t *testing.T, base, token, action string, in map[string]any) (int, map[string]any) {
+  	t.Helper()
+  	body, _ := json.Marshal(in)
+  	req, _ := http.NewRequest("POST", base+"/api/"+action, strings.NewReader(string(body)))
+  	req.Header.Set("Content-Type", "application/json")
+  	if token != "" {
+  		req.Header.Set("Authorization", "Bearer "+token)
+  	}
+  	res, err := http.DefaultClient.Do(req)
+  	if err != nil {
+  		t.Fatal(err)
+  	}
+  	defer res.Body.Close()
+  	var out map[string]any
+  	json.NewDecoder(res.Body).Decode(&out)
+  	if r, ok := out["result"].(map[string]any); ok {
+  		return res.StatusCode, r
+  	}
+  	return res.StatusCode, out
+  }
+
+  // kitPerson makes an account with the password "password-for-tests", and gives its ID.
+  func kitPerson(t *testing.T, accounts *bothy.Accounts, name string, admin bool) string {
+  	t.Helper()
+  	r, err := accounts.People.Add(nil, bothy.Account{Name: name, Admin: admin, Password: bothy.HashPassword("password-for-tests"), Session: name})
+  	if err != nil {
+  		t.Fatal(err)
+  	}
+  	return r.ID
+  }
+
+  var kitHidden = regexp.MustCompile(`<input type="hidden" name="([^"]+)" value="([^"]*)"`)
+
+  // kitSignIn signs in with the form of the app, as a person does, and gives a
+  // client with the session.
+  func kitSignIn(t *testing.T, base, name string) *http.Client {
+  	t.Helper()
+  	jar, _ := cookiejar.New(nil)
+  	client := &http.Client{Jar: jar}
+  	res, err := client.Get(base + "/sign-in")
+  	if err != nil {
+  		t.Fatal(err)
+  	}
+  	page, _ := io.ReadAll(res.Body)
+  	res.Body.Close()
+  	form := url.Values{"name": {name}, "password": {"password-for-tests"}}
+  	for _, m := range kitHidden.FindAllStringSubmatch(string(page), -1) {
+  		form.Set(html.UnescapeString(m[1]), html.UnescapeString(m[2]))
+  	}
+  	req, _ := http.NewRequest("POST", base+"/do/sign_in", strings.NewReader(form.Encode()))
+  	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+  	req.Header.Set("Origin", base)
+  	if res, err = client.Do(req); err != nil {
+  		t.Fatal(err)
+  	}
+  	res.Body.Close()
+  	if u, _ := url.Parse(base); len(jar.Cookies(u)) == 0 {
+  		t.Fatalf("%s cannot sign in: %d", name, res.StatusCode)
+  	}
+  	return client
+  }
+
+New file views.go
+  package main
+
+  import "embed"
+
+  // views holds the HTML templates. They are in the program, so the app stays one file.
+  //
+  //go:embed views
+  var views embed.FS
+
+Change main.go
+  -   18      app.Menu = []string{"/trips"}
+  +   18      app.Menu = []string{"/trips", "/kit"}
+  +   23      app.Templates(views, "views")
+  +   24      addKit(app)
+
+Wrote kit.go, views/kit.html, views/kit_one.html, kit_test.go, views.go and main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+  go test -run ^TestKit$ . correct
+exit 0
+=== kit.go
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+	"bothy/ui"
+)
+
+// Kit is one row of the table kit.
+type Kit struct {
+	Item  string `max:"200"`
+	Grams int
+}
+
+// KitID names one kit.
+type KitID struct {
+	ID string `max:"40"`
+}
+
+// KitChange is the input of change_kit: the ID and all fields.
+type KitChange struct {
+	ID   string `max:"40"`
+	Data Kit    `inline:""`
+}
+
+// addKit declares the view kit: the table, its actions and its pages.
+// bothy wrote the first version from this sentence:
+//
+//	bothy create view kit with item, grams as number
+func addKit(app *bothy.App) *bothy.Table[Kit] {
+	kit := bothy.OpenTable[Kit](app, "kit")
+
+	bothy.Action(app, "add_kit", "Add a kit.", bothy.SignedIn,
+		func(c *bothy.Ctx, in Kit) (bothy.Row[Kit], error) {
+			r, err := kit.Add(c, in)
+			if err == nil {
+				c.Toast("Added “" + r.Data.Item + "”.")
+			}
+			return r, err
+		})
+	bothy.Action(app, "change_kit", "Change a kit. Send all fields. An optional field that you leave out becomes empty.", bothy.SignedIn,
+		func(c *bothy.Ctx, in KitChange) (bothy.Row[Kit], error) {
+			r, err := kit.Change(c, in.ID, func(v *Kit) error {
+				v.Item = in.Data.Item
+				v.Grams = in.Data.Grams
+				return nil
+			})
+			if err == nil {
+				c.Toast("Saved “" + r.Data.Item + "”.")
+			}
+			return r, err
+		})
+	bothy.Action(app, "remove_kit", "Remove a kit.", bothy.SignedIn,
+		func(c *bothy.Ctx, in KitID) (bothy.Row[Kit], error) {
+			r, err := kit.Remove(c, in.ID)
+			if err == nil {
+				c.Toast("Removed “" + r.Data.Item + "”.")
+				c.GoTo("/kit")
+			}
+			return r, err
+		},
+		// A program must ask a person first. The sentence names the kit, so the person knows what goes.
+		bothy.AskHuman(func(c *bothy.Ctx, in KitID) string {
+			r, ok := kit.Get(c, in.ID)
+			if !ok {
+				return "Remove a kit that does not exist now."
+			}
+			return "Remove the kit “" + r.Data.Item + "”."
+		}))
+
+	app.Page("/kit", "Kit", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		return c.View("kit.html", kit.Grid(c, bothy.Grid[Kit]{
+			Caption: "Kit",
+			Search:  []string{"item"},
+			Sort:    "item",
+			Columns: []bothy.Column[Kit]{
+				{Title: "Item", Sort: "item", Cell: func(r bothy.Row[Kit]) any { return h.Link(h.Href("/kit/"+r.ID), r.Data.Item) }},
+				{Title: "Grams", Sort: "grams", Number: true, Cell: func(r bothy.Row[Kit]) any { return r.Data.Grams }},
+			},
+			Empty: ui.Empty("No kit yet", "Use “Add kit” to make the first one."),
+		}))
+	})
+	app.Page("/kit/{id}", "Kit", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		r, ok := kit.Get(c, c.Param("id"))
+		if !ok {
+			return nil, bothy.Fail(404, "This kit does not exist.")
+		}
+		c.Title(r.Data.Item)
+		return c.View("kit_one.html", r)
+	})
+	return kit
+}
+=== kit_test.go
+package main
+
+import (
+	"encoding/json"
+	"html"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+
+	"bothy"
+)
+
+// TestKit tests the view kit through its API and its pages. bothy wrote the
+// first version. Add your own rules, at the limit and one step after it.
+func TestKit(t *testing.T) {
+	app := bothy.NewWith(bothy.Config{Name: "Test", DataDir: t.TempDir()})
+	defer app.Close()
+	accounts := bothy.AddAccounts(app)
+	kit := addKit(app)
+	app.Templates(os.DirFS("."), "views")
+
+	ann := kitPerson(t, accounts, "ann", false)
+	app.Tokens = func(token string) (bothy.User, bool) {
+		switch token {
+		case "ann":
+			return bothy.User{ID: ann}, true
+		}
+		return bothy.User{}, false
+	}
+	server := httptest.NewServer(app.Handler())
+	defer server.Close()
+
+	add := map[string]any{"item": "First", "grams": 1}
+	if code, res := kitCall(t, server.URL, "", "add_kit", add); code != 401 {
+		t.Errorf("a program without a token: %d %v, want 401", code, res)
+	}
+	code, res := kitCall(t, server.URL, "ann", "add_kit", add)
+	if code != 200 {
+		t.Fatalf("add_kit: %d %v", code, res)
+	}
+	id, _ := res["id"].(string)
+
+	change := map[string]any{"id": id, "item": "Second", "grams": 1}
+	if code, res := kitCall(t, server.URL, "ann", "change_kit", change); code != 200 {
+		t.Fatalf("change_kit: %d %v", code, res)
+	}
+	if r, _ := kit.Get(nil, id); r.Data.Item != change["item"] {
+		t.Errorf("the change is not in the table: %v", r.Data)
+	}
+
+	// A program must ask a person before it removes a kit. Nothing changes until then.
+	if code, res := kitCall(t, server.URL, "ann", "remove_kit", map[string]any{"id": id}); code != 202 {
+		t.Errorf("remove_kit: %d %v, want 202", code, res)
+	}
+	if kit.Count(nil, "id = ?", id) != 1 {
+		t.Error("the kit went before a person approved")
+	}
+
+	// The pages, as a person who signs in sees them.
+	client := kitSignIn(t, server.URL, "ann")
+	for _, path := range []string{"/kit", "/kit/" + id} {
+		res, err := client.Get(server.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != 200 {
+			t.Errorf("%s: status %d. The log above has the reason.", path, res.StatusCode)
+		}
+		if !strings.Contains(string(page), html.EscapeString(change["item"].(string))) {
+			t.Errorf("%s does not show the kit", path)
+		}
+	}
+}
+
+// kitCall calls an action through the JSON API, as a program does.
+func kitCall(t *testing.T, base, token, action string, in map[string]any) (int, map[string]any) {
+	t.Helper()
+	body, _ := json.Marshal(in)
+	req, _ := http.NewRequest("POST", base+"/api/"+action, strings.NewReader(string(body)))
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var out map[string]any
+	json.NewDecoder(res.Body).Decode(&out)
+	if r, ok := out["result"].(map[string]any); ok {
+		return res.StatusCode, r
+	}
+	return res.StatusCode, out
+}
+
+// kitPerson makes an account with the password "password-for-tests", and gives its ID.
+func kitPerson(t *testing.T, accounts *bothy.Accounts, name string, admin bool) string {
+	t.Helper()
+	r, err := accounts.People.Add(nil, bothy.Account{Name: name, Admin: admin, Password: bothy.HashPassword("password-for-tests"), Session: name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r.ID
+}
+
+var kitHidden = regexp.MustCompile(`<input type="hidden" name="([^"]+)" value="([^"]*)"`)
+
+// kitSignIn signs in with the form of the app, as a person does, and gives a
+// client with the session.
+func kitSignIn(t *testing.T, base, name string) *http.Client {
+	t.Helper()
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+	res, err := client.Get(base + "/sign-in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	form := url.Values{"name": {name}, "password": {"password-for-tests"}}
+	for _, m := range kitHidden.FindAllStringSubmatch(string(page), -1) {
+		form.Set(html.UnescapeString(m[1]), html.UnescapeString(m[2]))
+	}
+	req, _ := http.NewRequest("POST", base+"/do/sign_in", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", base)
+	if res, err = client.Do(req); err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if u, _ := url.Parse(base); len(jar.Cookies(u)) == 0 {
+		t.Fatalf("%s cannot sign in: %d", name, res.StatusCode)
+	}
+	return client
+}
+=== main.go
+// A small app for the tests of bothy.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Name   string `max:"80"`
+	Leaves string `kind:"date"`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips", "/kit"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+	})
+	app.Templates(views, "views")
+	addKit(app)
+	app.Run()
+}
+=== views/kit.html
+<div class="head">
+	<h1>Kit</h1>
+	{{dialog "Add kit" "add_kit" (class "stack")}}
+</div>
+
+{{node .}}
+=== views/kit_one.html
+<p><a href="/kit">Kit</a></p>
+
+<div class="head">
+	<h1>{{.Data.Item}}</h1>
+	{{dialog "Remove" "remove_kit" (fix "id" .ID) (button "Remove kit") (say (print "Remove “" .Data.Item "”? You cannot undo this.")) (class "danger")}}
+</div>
+
+<div class="card">
+	{{form "change_kit"
+		(fix "id" .ID)
+		(fill "item" .Data.Item)
+		(fill "grams" (print .Data.Grams))
+		(button "Save changes")}}
+</div>
+
+<p class="quiet">Added {{time .Created}}</p>
+=== views.go
+package main
+
+import "embed"
+
+// views holds the HTML templates. They are in the program, so the app stays one file.
+//
+//go:embed views
+var views embed.FS

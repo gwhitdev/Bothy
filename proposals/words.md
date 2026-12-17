@@ -1,6 +1,6 @@
 # Proposal: Commands in Plain Words
 
-Status: steps 1 and 2 are built in `cmd/bothy`. bothy reads each sentence. It writes code for `create table`, `create section`, `add field` and `rename field`, and shows the meaning of the others. Read it with [The Command Line](cli.md).
+Status: steps 1 to 3 are built in `cmd/bothy`. bothy reads each sentence. It writes code for `create view`, `create table`, `create section`, `add field` and `rename field`, and shows the meaning of the others. Read it with [The Command Line](cli.md).
 
 - [The Request](#the-request)
 - [The Decision in Short](#the-decision-in-short)
@@ -130,7 +130,7 @@ A view and a section cannot be for everyone. Each has a remove action that asks 
 
 The short sentence is the safe one. To open a page to the public, the developer must write `for everyone`, and the code then has `bothy.Public`, a name that a reviewer can find.
 
-If the app has no accounts and the policy is not `Public`, nobody can sign in. The plan says so, and tells you to run `bothy create accounts`. There is no clause `and accounts`, because `and` separates fields.
+A view and a section need people who sign in: `AddAccounts`, or the app's own `app.Users`. Without them, Bothy stops the app at the start, because a person must sign in to approve a remove. bothy refuses the sentence and says this. There is no clause `and accounts`, because `and` separates fields.
 
 ## bothy create view
 
@@ -385,13 +385,15 @@ Principle 9 is the cost. The words are worth learning when they prevent a mistak
 - The words are English. A second language would need a second list of words, and scripts would not be the same in two places.
 - The rules for the singular are simple. `singular` corrects them.
 - `bothy` changes existing code only in a struct, in `main`, and in the files that it wrote.
+- The test of a view opens its pages only if the app has `AddAccounts` and the policy is signed-in people or admins. It signs in with the real form. With another role or the app's own sign-in, it tests the API only, and the plan says so.
+- The test adds a row to each table that the view links to, with empty values. If that table has rules that an empty row breaks, change the test.
 - Apps now live in the Bothy module, as in `examples/myapp`. `bothy create app` writes there. When Bothy has a public module path, it can write a new module.
 
 ## Order of Work
 
 1. **The parser and `bothy help`.** The words, the field types and the policies, with golden tests. No files are written. *Built.*
 2. **`create table`, `create section`, `add field`, `rename field`.** These need the least code. *Built.*
-3. **`create view`**, with templates, tests and the checks after it writes.
+3. **`create view`**, with templates, tests and the checks after it writes. *Built.*
 4. **`create page`, `create action`, `create job`, `create migration`, `create accounts`, `create app`.**
 5. **`remove`, `show app`, `check`.**
 6. **The same grammar in `app`.** Change [cli.md](cli.md) step 1 to use it.

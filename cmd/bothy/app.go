@@ -31,6 +31,9 @@ type appCode struct {
 	menu     *ast.CompositeLit
 	menuFile string
 	accounts bool // bothy.AddAccounts is in the code.
+	users    bool // The code sets app.Users itself.
+
+	templatesDir string // The folder in app.Templates(files, "views"), if the app has templates.
 }
 
 type structDecl struct {
@@ -137,12 +140,19 @@ func (a *appCode) read(name string, f *ast.File) {
 		}
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
+		if as, ok := n.(*ast.AssignStmt); ok {
+			for _, l := range as.Lhs {
+				if sel, ok := l.(*ast.SelectorExpr); ok && sel.Sel.Name == "Users" {
+					a.users = true
+				}
+			}
+		}
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
 			return true
 		}
 		if _, ok := isBothy(call.Fun, pkg, "AddAccounts"); ok {
-			a.accounts = true
+			a.accounts, a.users = true, true
 		}
 		ix, ok := call.Fun.(*ast.IndexExpr)
 		if !ok {
@@ -188,6 +198,11 @@ func (a *appCode) readMain(name string, fn *ast.FuncDecl, pkg string) {
 			}
 		case *ast.ExprStmt:
 			if call, ok := s.X.(*ast.CallExpr); ok {
+				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Templates" && len(call.Args) == 2 {
+					if lit, ok := call.Args[1].(*ast.BasicLit); ok && lit.Kind == gotoken.STRING {
+						a.templatesDir, _ = strconv.Unquote(lit.Value)
+					}
+				}
 				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Run" && len(call.Args) == 0 {
 					if id, ok := sel.X.(*ast.Ident); ok && id.Name == a.appVar {
 						a.run = s

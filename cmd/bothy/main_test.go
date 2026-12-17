@@ -6,11 +6,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
 
 var update = flag.Bool("update", false, "write the golden files again")
+
+var duration = regexp.MustCompile(`\(\d+\.\d+s\)`)
 
 // Each file in testdata is one case:
 //
@@ -66,6 +69,7 @@ func TestGolden(t *testing.T) {
 			if app != "" {
 				got = strings.ReplaceAll(got+changedFiles(t, fixture, app), app, "APP")
 			}
+			got = duration.ReplaceAllString(got, "(TIME)") // go test shows the time of a test.
 			if *update {
 				os.WriteFile(name, []byte(head+"---\n"+got), 0o644)
 				return

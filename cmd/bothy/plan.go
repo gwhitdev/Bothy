@@ -26,7 +26,8 @@ type plan struct {
 	Written bool         `json:"written"`
 	Checks  []checkRun   `json:"checks,omitempty"`
 
-	app *appCode
+	app       *appCode
+	checkTest string // A test that bothy wrote, to run after the other checks.
 }
 
 type fileWrite struct {
@@ -44,6 +45,10 @@ type checkRun struct {
 	Output  string `json:"output,omitempty"`
 }
 
+// errNoUsers explains a rule of Bothy: AskHuman needs App.Users.
+var errNoUsers = &planError{"The app has no accounts, and a person must sign in to approve a remove.",
+	"Bothy stops such an app at the start. Add bothy.AddAccounts(app) to main, or set app.Users, then try again."}
+
 // planError is a reason not to make a plan, with code 2.
 type planError struct{ msg, more string }
 
@@ -57,7 +62,7 @@ type edit struct {
 // writes tells if bothy can write the code of a sentence in this version.
 func writes(s *sentence) bool {
 	switch s.Verb + " " + s.Noun {
-	case "create table", "create section", "add field", "rename field":
+	case "create table", "create section", "add field", "rename field", "create view":
 		return true
 	}
 	return false
@@ -77,6 +82,8 @@ func makePlan(s *sentence, dir string) (*plan, error) {
 	switch s.Verb + " " + s.Noun {
 	case "create table", "create section":
 		err = p.newTable(s, edits)
+	case "create view":
+		err = p.newView(s, edits)
 	case "add field":
 		err = p.addField(s, edits)
 	case "rename field":
@@ -170,8 +177,8 @@ func (p *plan) newTable(s *sentence, edits map[string][]edit) error {
 	if err := p.refsOK(s.Fields, s.Name); err != nil {
 		return err
 	}
-	if s.Noun == "section" && !a.accounts && s.Policy != "bothy.Public" {
-		p.Notes = append(p.Notes, "The app has no accounts, so nobody can sign in to use this section. Add bothy.AddAccounts(app) to main.")
+	if s.Noun == "section" && !a.users {
+		return errNoUsers
 	}
 
 	var b strings.Builder
@@ -427,6 +434,7 @@ func (p *plan) write() int {
 			return 9
 		}
 	}
+	var made []string // Folders that bothy made, to remove on undo.
 	undo := func() {
 		for _, f := range p.Files {
 			path := filepath.Join(p.App, f.Path)
@@ -436,16 +444,30 @@ func (p *plan) write() int {
 				os.WriteFile(path, f.before, 0o644)
 			}
 		}
+		for i := len(made) - 1; i >= 0; i-- {
+			os.Remove(made[i]) // Only an empty folder goes.
+		}
 	}
 	for _, f := range p.Files {
-		if err := os.WriteFile(filepath.Join(p.App, f.Path), []byte(f.Content), 0o644); err != nil {
+		path := filepath.Join(p.App, f.Path)
+		if d := filepath.Dir(path); d != p.App {
+			if _, err := os.Stat(d); err != nil {
+				made = append(made, d)
+				os.MkdirAll(d, 0o755)
+			}
+		}
+		if err := os.WriteFile(path, []byte(f.Content), 0o644); err != nil {
 			undo()
 			p.Checks = append(p.Checks, checkRun{Command: "write " + f.Path, Output: err.Error()})
 			return 1
 		}
 	}
 	p.Written = true
-	for _, c := range [][]string{{"go", "vet", "."}, {"go", "run", ".", "describe"}} {
+	checks := [][]string{{"go", "vet", "."}, {"go", "run", ".", "describe"}}
+	if p.checkTest != "" {
+		checks = append(checks, []string{"go", "test", "-run", "^" + p.checkTest + "$", "."})
+	}
+	for _, c := range checks {
 		cmd := exec.Command(c[0], c[1:]...)
 		cmd.Dir = p.App
 		out, err := cmd.CombinedOutput()

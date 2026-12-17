@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-const notWritten = "Nothing is written. This version of bothy writes code for create table, create section, add field and rename field."
+const notWritten = "Nothing is written. This version of bothy writes code for create view, create table, create section, add field and rename field."
 
 // meaning writes what a sentence will do, and puts the Go code in s.Code.
 func meaning(s *sentence) string {
