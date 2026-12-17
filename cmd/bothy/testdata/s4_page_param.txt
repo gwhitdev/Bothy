@@ -1,0 +1,88 @@
+@ basic
+$ bothy create page /trips/{id}/print --in APP --yes
+---
+bothy create page /trips/{id}/print called Print
+
+Plan for APP.
+
+New file page_trips_id_print.go
+  package main
+
+  import (
+  	"bothy"
+  	"bothy/h"
+  	"bothy/ui"
+  )
+
+  // addPageTripsIdPrint declares the page /trips/{id}/print. bothy wrote the first version from this sentence:
+  //
+  //	bothy create page /trips/{id}/print called Print
+  func addPageTripsIdPrint(app *bothy.App) {
+  	app.Page("/trips/{id}/print", "Print", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+  		return h.Group(
+  			ui.Head("Print"),
+  			h.P("ID: ", c.Param("id")),
+  			h.P("Write the content of this page."),
+  		), nil
+  	})
+  }
+
+Change main.go
+  +   23      addPageTripsIdPrint(app)
+
+Notes
+  The path has a part that changes, so the page is not in the menu. Link to it from a different page.
+
+Wrote page_trips_id_print.go.
+Changed main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== main.go
+// A small app for the tests of bothy.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Name   string `max:"80"`
+	Leaves string `kind:"date"`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+	})
+	addPageTripsIdPrint(app)
+	app.Run()
+}
+=== page_trips_id_print.go
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+	"bothy/ui"
+)
+
+// addPageTripsIdPrint declares the page /trips/{id}/print. bothy wrote the first version from this sentence:
+//
+//	bothy create page /trips/{id}/print called Print
+func addPageTripsIdPrint(app *bothy.App) {
+	app.Page("/trips/{id}/print", "Print", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		return h.Group(
+			ui.Head("Print"),
+			h.P("ID: ", c.Param("id")),
+			h.P("Write the content of this page."),
+		), nil
+	})
+}

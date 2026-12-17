@@ -1,0 +1,6 @@
+$ bothy create view trips with leaves as date at most 10
+---
+bothy create view trips with leaves as date at most 10
+                                            ^^
+A date has no limits.
+exit 2

@@ -1,0 +1,12 @@
+@ broken
+$ bothy check --in APP
+---
+Checks
+  go vet .               correct
+  go run . describe      failed
+    panic: bothy: add_thing.size: show must name a field and its value, such as show:"fuel=Gas"
+  go test .              correct
+
+The code follows the rules that bothy can check.
+exit 1
+=== no file changed

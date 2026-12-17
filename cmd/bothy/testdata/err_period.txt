@@ -1,0 +1,7 @@
+$ bothy create job x every fortnight
+---
+bothy create job x every fortnight
+                         ^^^^^^^^^
+"fortnight" is not a period.
+Write "every hour", "every day" or "every 15 minutes".
+exit 2

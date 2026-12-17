@@ -1,0 +1,7 @@
+$ bothy create view trips with id
+---
+bothy create view trips with id
+                             ^^
+Bothy makes the column id itself.
+Use a different name.
+exit 2

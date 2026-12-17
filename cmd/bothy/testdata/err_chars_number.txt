@@ -1,0 +1,7 @@
+$ bothy create view trips with grams as number at most 10 characters
+---
+bothy create view trips with grams as number at most 10 characters
+                                                        ^^^^^^^^^^
+A number has no characters.
+Write: from 1 to 10.
+exit 2

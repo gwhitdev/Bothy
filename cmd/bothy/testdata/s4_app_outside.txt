@@ -1,0 +1,6 @@
+$ bothy create app hikes --in /
+---
+bothy create app hikes
+An app must be in the folder of Bothy now, because it imports bothy.
+Use --in with a folder in Bothy, such as --in examples.
+exit 2

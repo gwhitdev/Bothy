@@ -1,0 +1,59 @@
+$ bothy
+---
+bothy writes the code of a Bothy app from a sentence.
+
+Sentences
+  bothy create app trips
+      A folder with main.go, accounts and an empty menu.
+  bothy create accounts
+      Adds sign-in, passwords, tokens and a page to manage people.
+  bothy create view trips with name, leaves as date [for who] [owned by each person] [singular trip]
+      A table, its actions, pages written as HTML templates, and tests.
+  bothy create section trips with name, leaves as date [for who] [owned by each person]
+      A struct and one bothy.Manage. Use it if you will not change the pages.
+  bothy create table kit with item, grams as number [owned by each person]
+      A struct and OpenTable, without pages or actions.
+  bothy create page /about [called About] [for who]
+      A page written in Go.
+  bothy create action archive_trip [with id, reason as long text] [for who]
+      An action with an input struct. A name that starts with remove, delete, pay, send or publish asks a person first.
+  bothy create job "old ideas" every hour
+      A function that runs again and again while the app runs.
+  bothy create migration "booked view" with "create view booked as ..." | from booked.sql
+      An SQL script that runs one time for each database. It needs its SQL now, because a script runs one time.
+  bothy add field notes as long text to trips
+      A new field in a struct, and a new column.
+  bothy rename field name to title in trips
+      Renames the field and adds was:"name", so the data stays.
+  bothy remove field notes from trips
+      Removes the field from the struct. The column and its data stay.
+  bothy remove view trips
+      Removes the files of a view. The table and its data stay.
+  bothy remove section trips
+      Removes a section. The table and its data stay.
+  bothy remove page /about
+      Removes a page.
+  bothy remove action archive_trip
+      Removes an action.
+  bothy remove job "old ideas"
+      Removes a job.
+  bothy show app
+      All pages, actions and policies of the app.
+  bothy check
+      go vet, describe, go test, and the rules in AGENTS.md.
+  bothy help [types|who|a noun]
+      This help.
+
+"make" and "new" are the same as "create". The words a, an, the, new and all do nothing.
+Use quotes for a name with a space, such as "old ideas".
+
+More help: bothy help types, bothy help who, bothy help view
+
+bothy shows a plan first. It writes on yes, or with --yes, then runs go vet and describe.
+If a check fails, it puts each file back.
+
+Options
+  --in folder   The folder of the app. The default is the current folder.
+  --yes         Write without a question.
+  --json        Write one JSON object. bothy help --json gives the full grammar.
+exit 0

@@ -1,0 +1,8 @@
+@ made
+$ bothy remove page /nothing --in APP
+---
+bothy remove page /nothing called Nothing
+bothy finds no function addPageNothing in page_nothing.go, so it cannot remove the page /nothing.
+bothy removes only the code that it wrote. Remove other code by hand.
+exit 2
+=== no file changed

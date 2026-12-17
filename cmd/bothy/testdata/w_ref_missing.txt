@@ -1,0 +1,8 @@
+@ basic
+$ bothy create table kit with trip as link to boats --in APP
+---
+bothy create table kit with trip as link to boats
+The field trip links to the table boats, and the app has no table boats.
+Make that table first.
+exit 2
+=== no file changed

@@ -1,0 +1,7 @@
+$ bothy create page about
+---
+bothy create page about
+                  ^^^^^
+"about" is not a path.
+A path starts with / and has small letters, digits and the characters _ . - { }, such as /about.
+exit 2

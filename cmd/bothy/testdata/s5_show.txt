@@ -1,0 +1,46 @@
+@ made
+$ bothy show app --in APP
+---
+Basic
+
+Pages
+  /sign-in                 public         Sign in
+  /account                 signed-in      Your account
+  /people                  role admin     People
+  /trips                   signed-in      Trips
+  /trips/{id}              signed-in      Trips
+  /                        signed-in      Home
+  /kits                    signed-in      Kits
+  /kits/{id}               signed-in      Kit
+  /packs                   signed-in      Packs
+  /packs/{id}              signed-in      Packs
+  /about                   public         About
+  /_bothy/approvals        signed-in      Requests
+
+Actions
+  sign_in                  public         people only, reads only
+  sign_out                 signed-in      people only, reads only
+  change_password          signed-in      people only
+  make_token               signed-in      people only
+  revoke_token             signed-in      people only
+  add_person               role admin     people only
+  remove_person            role admin     people only
+  list_trips               signed-in      programs only, reads only
+  add_trip                 signed-in      
+  change_trip              signed-in      
+  remove_trip              signed-in      asks a person
+  add_kit                  signed-in      
+  change_kit               signed-in      
+  remove_kit               signed-in      asks a person
+  list_packs               signed-in      programs only, reads only
+  add_pack                 signed-in      
+  change_pack              signed-in      
+  remove_pack              signed-in      asks a person
+  archive_trip             signed-in      
+  check_approval           signed-in      programs only, reads only
+  approve_request          signed-in      people only
+  refuse_request           signed-in      people only
+
+A program can use each action that is not for people or a form only, with the same policy.
+exit 0
+=== no file changed

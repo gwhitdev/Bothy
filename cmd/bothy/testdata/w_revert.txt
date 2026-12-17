@@ -1,0 +1,24 @@
+@ broken
+$ bothy add field notes optional to things --in APP --yes
+---
+bothy add field notes optional to things
+
+Plan for APP.
+
+Change main.go
+  -    8      Name string `max:"80"`
+  -    9      Size string `options:"S|L" show:"nothing=A"`
+  +    8      Name  string `max:"80"`
+  +    9      Size  string `options:"S|L" show:"nothing=A"`
+  +   10      Notes string `max:"200" optional:""`
+
+Notes
+  Old rows get an empty notes. The JSON API and the MCP tools get the field notes.
+
+Checks
+  go vet .               correct
+  go run . describe      failed
+    panic: bothy: add_thing.size: show must name a field and its value, such as show:"fuel=Gas"
+A check failed. Each file is back as it was.
+exit 1
+=== no file changed

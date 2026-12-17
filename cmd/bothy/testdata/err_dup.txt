@@ -1,0 +1,6 @@
+$ bothy create view trips with name, name
+---
+bothy create view trips with name, name
+                                   ^^^^
+The field name is in the list two times.
+exit 2

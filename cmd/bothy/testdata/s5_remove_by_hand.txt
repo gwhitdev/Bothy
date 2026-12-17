@@ -1,0 +1,8 @@
+@ made
+$ bothy remove view trips --in APP
+---
+bothy remove view trips
+trips is a section, not a view.
+Use: bothy remove section trips
+exit 2
+=== no file changed

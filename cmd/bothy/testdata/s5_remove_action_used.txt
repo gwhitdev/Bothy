@@ -1,0 +1,9 @@
+@ made
+$ bothy remove action archive_trip --in APP
+---
+bothy remove action archive_trip
+Code that stays uses the action archive_trip:
+main.go:34 uses ArchiveTrip
+Change these lines first, then try again.
+exit 2
+=== no file changed

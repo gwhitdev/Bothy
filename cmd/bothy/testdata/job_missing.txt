@@ -1,0 +1,7 @@
+$ bothy create job "old ideas"
+---
+bothy create job "old ideas"
+                             ^
+A job needs a period.
+Write "every hour", "every day" or "every 15 minutes".
+exit 2

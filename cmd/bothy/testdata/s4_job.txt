@@ -1,0 +1,83 @@
+@ basic
+$ bothy create job "old ideas" every 15 minutes --in APP --yes
+---
+bothy create job "old ideas" every 15 minutes
+
+Plan for APP.
+
+New file job_old_ideas.go
+  package main
+
+  import (
+  	"time"
+
+  	"bothy"
+  )
+
+  // addJobOldIdeas declares the job "old ideas". bothy wrote the first version from this sentence:
+  //
+  //	bothy create job "old ideas" every 15 minutes
+  func addJobOldIdeas(app *bothy.App) {
+  	app.Every(15*time.Minute, "old ideas", func(c *bothy.Ctx) error {
+  		// Write the work here. The job runs when the app starts, then after each
+  		// period. A run is one transaction: if it returns an error, its changes go
+  		// back. Call a different server before the first use of the database.
+  		return nil
+  	})
+  }
+
+Change main.go
+  +   23      addJobOldIdeas(app)
+
+Wrote job_old_ideas.go.
+Changed main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== job_old_ideas.go
+package main
+
+import (
+	"time"
+
+	"bothy"
+)
+
+// addJobOldIdeas declares the job "old ideas". bothy wrote the first version from this sentence:
+//
+//	bothy create job "old ideas" every 15 minutes
+func addJobOldIdeas(app *bothy.App) {
+	app.Every(15*time.Minute, "old ideas", func(c *bothy.Ctx) error {
+		// Write the work here. The job runs when the app starts, then after each
+		// period. A run is one transaction: if it returns an error, its changes go
+		// back. Call a different server before the first use of the database.
+		return nil
+	})
+}
+=== main.go
+// A small app for the tests of bothy.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Name   string `max:"80"`
+	Leaves string `kind:"date"`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+	})
+	addJobOldIdeas(app)
+	app.Run()
+}

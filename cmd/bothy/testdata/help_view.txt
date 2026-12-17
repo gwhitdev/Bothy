@@ -1,0 +1,9 @@
+$ bothy help view
+---
+bothy create view trips with name, leaves as date [for who] [owned by each person] [singular trip]
+    A table, its actions, pages written as HTML templates, and tests.
+bothy remove view trips
+    Removes the files of a view. The table and its data stay.
+
+The clauses of a view are "with", "for", "owned by each person" and "singular".
+exit 0

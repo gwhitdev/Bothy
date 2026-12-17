@@ -1,0 +1,7 @@
+@ basic
+$ bothy add field name to trips --in APP
+---
+bothy add field name to trips
+The struct Trip already has the column name.
+exit 2
+=== no file changed

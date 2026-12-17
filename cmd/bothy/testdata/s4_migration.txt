@@ -1,0 +1,78 @@
+@ basic
+$ bothy create migration "booked view" with "create view booked as select name from trips" --in APP --yes
+---
+bothy create migration "booked view" with "create view booked as select name from trips"
+
+Plan for APP.
+
+New file migration_booked_view.go
+  package main
+
+  import "bothy"
+
+  // addMigrationBookedView declares the migration "booked view". bothy wrote the first version from this sentence:
+  //
+  //	bothy create migration "booked view" with "create view booked as select name from trips"
+  //
+  // Bothy runs it one time for each database, by its name. Do not change it
+  // after it runs: add a new migration.
+  func addMigrationBookedView(app *bothy.App) {
+  	app.Migrate("booked view", `
+  		create view booked as select name from trips
+  	`)
+  }
+
+Change main.go
+  +   23      addMigrationBookedView(app)
+
+Notes
+  The checks run the script on an empty database. Make a backup before the app runs it on real data.
+
+Wrote migration_booked_view.go.
+Changed main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== main.go
+// A small app for the tests of bothy.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Name   string `max:"80"`
+	Leaves string `kind:"date"`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+	})
+	addMigrationBookedView(app)
+	app.Run()
+}
+=== migration_booked_view.go
+package main
+
+import "bothy"
+
+// addMigrationBookedView declares the migration "booked view". bothy wrote the first version from this sentence:
+//
+//	bothy create migration "booked view" with "create view booked as select name from trips"
+//
+// Bothy runs it one time for each database, by its name. Do not change it
+// after it runs: add a new migration.
+func addMigrationBookedView(app *bothy.App) {
+	app.Migrate("booked view", `
+		create view booked as select name from trips
+	`)
+}

@@ -1,0 +1,34 @@
+@ basic
+$ bothy rename field leaves to departs in trips --in APP --json
+---
+{
+  "result": {
+    "plan": {
+      "app": "APP",
+      "files": [
+        {
+          "path": "main.go",
+          "change": "change",
+          "content": "// A small app for the tests of bothy.\npackage main\n\nimport (\n\t\"bothy\"\n\t\"bothy/h\"\n)\n\ntype Trip struct {\n\tName    string `max:\"80\"`\n\tDeparts string `kind:\"date\" was:\"leaves\"`\n}\n\nfunc main() {\n\tapp := bothy.New(\"Basic\")\n\tbothy.AddAccounts(app)\n\ttrips := bothy.Manage[Trip](app, \"/trips\", \"Trips\", \"trips\", bothy.SignedIn)\n\tapp.Menu = []string{\"/trips\"}\n\tapp.Page(\"/\", \"Home\", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {\n\t\tfirst, _ := trips.First(c, \"1 order by name\")\n\t\treturn h.P(first.Data.Name, \" leaves on \", first.Data.Departs), nil\n\t})\n\tapp.Run()\n}\n",
+          "diff": "  -   10      Name   string `max:\"80\"`\n  -   11      Leaves string `kind:\"date\"`\n  +   10      Name    string `max:\"80\"`\n  +   11      Departs string `kind:\"date\" was:\"leaves\"`\n  -   21          return h.P(first.Data.Name, \" leaves on \", first.Data.Leaves), nil\n  +   21          return h.P(first.Data.Name, \" leaves on \", first.Data.Departs), nil\n"
+        }
+      ],
+      "notes": [
+        "bothy changes 1 use of Trip.Leaves in Go.",
+        "Keep was:\"leaves\" until each copy of the app has started one time with it.",
+        "The JSON API and the MCP tools now use departs, not leaves. Tell the people who call the API."
+      ],
+      "written": false
+    },
+    "sentence": {
+      "verb": "rename",
+      "noun": "field",
+      "name": "leaves",
+      "table": "trips",
+      "new_name": "departs",
+      "sentence": "bothy rename field leaves to departs in trips"
+    }
+  }
+}
+exit 0
+=== no file changed

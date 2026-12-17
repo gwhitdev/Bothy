@@ -1,0 +1,44 @@
+@ basic
+$ bothy add field notes as long text optional to trips --in APP --yes
+---
+bothy add field notes as long text optional to trips
+
+Plan for APP.
+
+Change main.go
+  +   12      Notes  string `kind:"long" max:"5000" optional:""`
+
+Notes
+  Old rows get an empty notes. The JSON API and the MCP tools get the field notes.
+
+Changed main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== main.go
+// A small app for the tests of bothy.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Name   string `max:"80"`
+	Leaves string `kind:"date"`
+	Notes  string `kind:"long" max:"5000" optional:""`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+	})
+	app.Run()
+}

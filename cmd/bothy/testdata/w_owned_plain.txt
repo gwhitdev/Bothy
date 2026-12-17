@@ -1,0 +1,8 @@
+@ plain
+$ bothy create table notes with text owned by each person --in APP
+---
+bothy create table notes with text owned by each person
+Rows that each person owns need accounts, and the app has none.
+Add bothy.AddAccounts(app) to main, then try again.
+exit 2
+=== no file changed

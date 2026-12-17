@@ -1,0 +1,8 @@
+@ made
+$ bothy remove field person from kits --in APP
+---
+bothy remove field person from kits
+person is the owner of each row. Without it, each person sees each row.
+bothy does not remove an owner. If you are sure, remove it by hand.
+exit 2
+=== no file changed

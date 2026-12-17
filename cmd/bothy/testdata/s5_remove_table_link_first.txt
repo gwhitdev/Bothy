@@ -1,0 +1,35 @@
+@ made
+$ bothy remove field pack from logs --in APP --yes
+---
+bothy remove field pack from logs
+
+Plan for APP.
+
+Change logs.go
+  -    8      Pack string `optional:"" ref:"packs"`
+
+Notes
+  The column pack and its data stay in the database. To get the field back, add it with the same name.
+  The JSON API and the MCP tools stop using pack. Tell the people who call the API.
+
+Changed logs.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== logs.go
+package main
+
+import "bothy"
+
+// Log is one row of the table logs.
+type Log struct {
+	Text string `max:"200"`
+}
+
+// addLogs declares the table logs. bothy wrote the first version from this sentence:
+//
+//	bothy create table logs with text, pack as link to packs optional
+func addLogs(app *bothy.App) *bothy.Table[Log] {
+	return bothy.OpenTable[Log](app, "logs")
+}

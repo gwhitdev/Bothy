@@ -1,0 +1,33 @@
+@ basic
+$ bothy create section packs with name unique, status as Idea or Booked for admins --in APP
+---
+bothy create section packs with name unique, status as Idea or Booked for admins
+
+Plan for APP.
+
+New file packs.go
+  package main
+
+  import "bothy"
+
+  // Pack is one row of the table packs.
+  type Pack struct {
+  	Name   string `max:"200" unique:"nocase"`
+  	Status string `options:"Idea|Booked"`
+  }
+
+  // addPacks declares the table packs. bothy wrote the first version from this sentence:
+  //
+  //	bothy create section packs with name unique, status as Idea or Booked for admins
+  func addPacks(app *bothy.App) *bothy.Table[Pack] {
+  	return bothy.Manage[Pack](app, "/packs", "Packs", "packs", bothy.Role("admin"))
+  }
+
+Change main.go
+  -   18      app.Menu = []string{"/trips"}
+  +   18      app.Menu = []string{"/trips", "/packs"}
+  +   23      addPacks(app)
+
+Nothing is written. Add --yes to write these files.
+exit 0
+=== no file changed

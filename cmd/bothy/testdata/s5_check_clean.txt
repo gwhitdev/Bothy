@@ -1,0 +1,11 @@
+@ made
+$ bothy check --in APP
+---
+Checks
+  go vet .               correct
+  go run . describe      correct
+  go test .              correct
+
+The code follows the rules that bothy can check.
+exit 0
+=== no file changed

@@ -1,0 +1,9 @@
+@ basic
+$ bothy create action send_report for everyone --in APP
+---
+bothy create action send_report for everyone
+                                ^^^
+The action send_report cannot be for everyone.
+It asks a person first, because of its name, and only a person who is signed in can approve. Write "for signed-in people", or remove "for everyone".
+exit 2
+=== no file changed

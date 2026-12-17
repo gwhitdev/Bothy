@@ -1,0 +1,7 @@
+$ bothy create viw trips
+---
+bothy create viw trips
+             ^^^
+You cannot create a "viw". Did you mean "view"?
+After create, write app, accounts, view, section, table, page, action, job or migration.
+exit 2

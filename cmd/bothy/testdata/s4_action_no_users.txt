@@ -1,0 +1,8 @@
+@ plain
+$ bothy create action remove_old_notes --in APP
+---
+bothy create action remove_old_notes
+The app has no accounts, and a person must sign in to approve a remove.
+Bothy stops such an app at the start. Add bothy.AddAccounts(app) to main, or set app.Users, then try again.
+exit 2
+=== no file changed

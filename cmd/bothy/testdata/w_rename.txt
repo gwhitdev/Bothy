@@ -1,0 +1,50 @@
+@ basic
+$ bothy rename field name to title in trips --in APP --yes
+---
+bothy rename field name to title in trips
+
+Plan for APP.
+
+Change main.go
+  -   10      Name   string `max:"80"`
+  +   10      Title  string `max:"80" was:"name"`
+  -   21          return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+  +   21          return h.P(first.Data.Title, " leaves on ", first.Data.Leaves), nil
+
+Notes
+  bothy changes 1 use of Trip.Name in Go.
+  Keep was:"name" until each copy of the app has started one time with it.
+  The JSON API and the MCP tools now use title, not name. Tell the people who call the API.
+  Check main.go:20. A string has the word name. If it is SQL or a column, change it before you deploy: bothy does not change strings, and the checks cannot find this. "1 order by name"
+  Check views/trip.html:1. A template uses .Name, and bothy does not change templates: <h1>{{.Data.Name}}</h1>
+
+Changed main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== main.go
+// A small app for the tests of bothy.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Title  string `max:"80" was:"name"`
+	Leaves string `kind:"date"`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Title, " leaves on ", first.Data.Leaves), nil
+	})
+	app.Run()
+}

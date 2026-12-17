@@ -1,0 +1,70 @@
+@ plain
+$ bothy create page /about called "About us" for everyone --in APP --yes
+---
+bothy create page /about called "About us" for everyone
+
+Plan for APP.
+
+New file page_about.go
+  package main
+
+  import (
+  	"bothy"
+  	"bothy/h"
+  	"bothy/ui"
+  )
+
+  // addPageAbout declares the page /about. bothy wrote the first version from this sentence:
+  //
+  //	bothy create page /about called "About us" for everyone
+  func addPageAbout(app *bothy.App) {
+  	app.Page("/about", "About us", bothy.Public, func(c *bothy.Ctx) (h.Node, error) {
+  		return h.Group(
+  			ui.Head("About us"),
+  			h.P("Write the content of this page."),
+  		), nil
+  	})
+  }
+
+Change main.go
+  +    8      app.Menu = []string{"/about"}
+  +    9      addPageAbout(app)
+
+Wrote page_about.go.
+Changed main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== main.go
+// An app without accounts and without a menu.
+package main
+
+import "bothy"
+
+func main() {
+	app := bothy.New("Plain")
+	app.Menu = []string{"/about"}
+	addPageAbout(app)
+	app.Run()
+}
+=== page_about.go
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+	"bothy/ui"
+)
+
+// addPageAbout declares the page /about. bothy wrote the first version from this sentence:
+//
+//	bothy create page /about called "About us" for everyone
+func addPageAbout(app *bothy.App) {
+	app.Page("/about", "About us", bothy.Public, func(c *bothy.Ctx) (h.Node, error) {
+		return h.Group(
+			ui.Head("About us"),
+			h.P("Write the content of this page."),
+		), nil
+	})
+}

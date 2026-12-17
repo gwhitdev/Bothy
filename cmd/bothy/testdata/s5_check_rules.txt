@@ -1,0 +1,33 @@
+@ rules
+$ bothy check --in APP
+---
+Checks
+  go vet .               correct
+  go run . describe      correct
+  go test .              correct
+
+Review
+  main.go:36
+    remove_note can remove, and a program can call it without a person. Add bothy.AskHuman with a sentence that names the item.
+  main.go:41
+    add_note calls a different server and can change data. The writer waits for the answer. Use c.After or app.Every.
+  main.go:45
+    log_in signs in. Give it bothy.HumansOnly() and bothy.Limit, so a program cannot guess passwords.
+  main.go:57
+    SQL on the table notes, which has an owner, without :me. Bothy refuses it when it runs. Limit the rows with :me, such as: where person = :me.
+  main.go:60
+    c.Exec in a page. A page cannot change data, and SQLite refuses it. Use an action.
+  main.go:60
+    SQL on the table notes, which has an owner, without :me. Bothy refuses it when it runs. Limit the rows with :me, such as: where person = :me.
+  main.go:63
+    Each repeated element needs h.Key(row.ID), so a live page can update it.
+  main.go:66
+    h.Unsafe shows HTML as it is. Check that no text from a user is in it.
+  main.go:72
+    AllOwners shows the rows of each person. Use it only on a page for admins.
+  views/list.html:2
+    Each repeated element needs data-key="{{.ID}}", so a live page can update it.
+
+bothy cannot be sure of each line here. Change the code, or keep it if it is correct.
+exit 8
+=== no file changed

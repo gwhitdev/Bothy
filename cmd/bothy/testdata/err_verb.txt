@@ -1,0 +1,7 @@
+$ bothy crate view trips
+---
+bothy crate view trips
+      ^^^^^
+"crate" is not a verb. Did you mean "create"?
+The verbs are create, add, rename, remove, show, check and help.
+exit 2

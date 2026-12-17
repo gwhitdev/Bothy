@@ -1,0 +1,7 @@
+$ bothy create view x_y_z with name
+---
+bothy create view x_y_z with name
+                  ^^^^^
+Bothy would read the type XYZ as xyz, not x_y_z.
+Give each part between _ two letters or more.
+exit 2

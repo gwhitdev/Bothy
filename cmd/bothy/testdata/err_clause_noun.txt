@@ -1,0 +1,7 @@
+$ bothy create table trips with name for admins
+---
+bothy create table trips with name for admins
+                                   ^^^
+A table has no clause "for".
+The clauses of a table are "with", "owned by each person" and "singular".
+exit 2

@@ -1,0 +1,7 @@
+$ bothy create view trips with name fr admins
+---
+bothy create view trips with name fr admins
+                                  ^^
+"fr" is not a word for a field. Did you mean "for"?
+After a field, write "as", "optional", "unique", "at most", "from", "labelled", "only when", a comma, or the next clause.
+exit 2

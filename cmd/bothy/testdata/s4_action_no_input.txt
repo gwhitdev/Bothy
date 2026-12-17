@@ -1,0 +1,86 @@
+@ basic
+$ bothy create action refresh_totals --in APP --yes
+---
+bothy create action refresh_totals
+
+Plan for APP.
+
+New file action_refresh_totals.go
+  package main
+
+  import "bothy"
+
+  // RefreshTotals is the input of the action refresh_totals.
+  type RefreshTotals struct {
+  }
+
+  // addRefreshTotals declares the action refresh_totals. bothy wrote the first version from this sentence:
+  //
+  //	bothy create action refresh_totals
+  func addRefreshTotals(app *bothy.App) {
+  	bothy.Action(app, "refresh_totals", "Refresh totals.", bothy.SignedIn,
+  		func(c *bothy.Ctx, in RefreshTotals) (struct{}, error) {
+  			// Write the work of the action here. It runs in one transaction: if it
+  			// returns an error, each change goes back. Until then, it says so.
+  			return struct{}{}, bothy.Fail(501, "The action refresh_totals is not written yet.")
+  		})
+  }
+
+Change main.go
+  +   23      addRefreshTotals(app)
+
+Notes
+  The action answers 501 until you write its work in action_refresh_totals.go. Forms, the API and MCP show it now.
+
+Wrote action_refresh_totals.go.
+Changed main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== action_refresh_totals.go
+package main
+
+import "bothy"
+
+// RefreshTotals is the input of the action refresh_totals.
+type RefreshTotals struct {
+}
+
+// addRefreshTotals declares the action refresh_totals. bothy wrote the first version from this sentence:
+//
+//	bothy create action refresh_totals
+func addRefreshTotals(app *bothy.App) {
+	bothy.Action(app, "refresh_totals", "Refresh totals.", bothy.SignedIn,
+		func(c *bothy.Ctx, in RefreshTotals) (struct{}, error) {
+			// Write the work of the action here. It runs in one transaction: if it
+			// returns an error, each change goes back. Until then, it says so.
+			return struct{}{}, bothy.Fail(501, "The action refresh_totals is not written yet.")
+		})
+}
+=== main.go
+// A small app for the tests of bothy.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Name   string `max:"80"`
+	Leaves string `kind:"date"`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+	})
+	addRefreshTotals(app)
+	app.Run()
+}

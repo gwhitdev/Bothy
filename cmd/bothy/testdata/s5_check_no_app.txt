@@ -1,0 +1,6 @@
+$ bothy check --in /
+---
+bothy check
+The folder / has no Bothy app.
+Run bothy in the folder of the app, or add --in and the folder, such as --in examples/trips. The app is a package main that calls bothy.New.
+exit 2

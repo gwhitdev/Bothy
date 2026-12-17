@@ -1,0 +1,8 @@
+@ custom
+$ bothy create accounts --in APP
+---
+bothy create accounts
+The app sets app.Users itself, so it has its own sign-in.
+Remove it first if you want the accounts of Bothy.
+exit 2
+=== no file changed

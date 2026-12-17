@@ -1,0 +1,7 @@
+$ bothy create migration "booked view"
+---
+bothy create migration "booked view"
+                                     ^
+A migration needs its SQL.
+Write with "create view ..." or from booked.sql. Bothy runs a migration one time for each database, so SQL that you add after it ran would never run.
+exit 2

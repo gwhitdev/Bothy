@@ -1,0 +1,6 @@
+$ bothy create view trips with size only when fuell is Gas
+---
+bothy create view trips with size only when fuell is Gas
+                                            ^^^^^
+There is no field "fuell" in the list.
+exit 2

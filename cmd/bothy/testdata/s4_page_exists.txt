@@ -1,0 +1,7 @@
+@ basic
+$ bothy create page /trips/{id} --in APP
+---
+bothy create page /trips/{id} called Home
+The app already has the page /trips/{id}.
+exit 2
+=== no file changed

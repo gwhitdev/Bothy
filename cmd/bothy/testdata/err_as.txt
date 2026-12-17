@@ -1,0 +1,7 @@
+$ bothy create view trips with name text
+---
+bothy create view trips with name text
+                                  ^^^^
+Write "as" before the type.
+Such as: name as text.
+exit 2

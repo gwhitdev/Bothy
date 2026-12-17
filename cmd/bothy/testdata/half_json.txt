@@ -1,0 +1,12 @@
+$ bothy create view --json
+---
+{
+  "error": {
+    "length": 1,
+    "message": "A view needs a name and fields.",
+    "more": "Use: bothy create view trips with name, leaves as date [for who] [owned by each person] [singular trip]",
+    "position": 18,
+    "sentence": "bothy create view"
+  }
+}
+exit 2

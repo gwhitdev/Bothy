@@ -1,0 +1,8 @@
+@ basic
+$ bothy rename field nam to title in trips --in APP
+---
+bothy rename field nam to title in trips
+The table trips has no column nam. Did you mean "name"?
+The columns are leaves and name.
+exit 2
+=== no file changed
