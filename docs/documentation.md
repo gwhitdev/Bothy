@@ -1,4 +1,5 @@
 - ## Prologue
+    - [Principles](principles.md)
     - [Release Notes](releases.md)
     - [Contribution Guide](contributions.md)
 - ## Getting Started

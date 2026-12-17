@@ -2,6 +2,7 @@
 
 - [Bug Reports](#bug-reports)
 - [Development](#development)
+- [New Functions](#new-functions)
 - [Code Style](#code-style)
 - [Documentation](#documentation)
 
@@ -21,6 +22,10 @@ go test -race ./...
 ```
 
 GitHub runs the same tests for each pull request. It also builds the [sample deployment](deployment.md) and starts it.
+
+## New Functions
+
+Read the [principles](principles.md) first. Each new function must pass their tests. Answer the [four questions](principles.md#proposing-a-function) in the pull request.
 
 ## Code Style
 

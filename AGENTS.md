@@ -2,6 +2,8 @@
 
 Read this file, then `examples/trips/main.go` and `examples/gallery/main.go`. The folder `docs` explains each subject in full.
 
+If you change Bothy itself, read `docs/principles.md` first. A new function must pass the test of each principle.
+
 ## Work in this order
 
 1. Can all permitted users see and change all rows? Then use `bothy.Manage[T]` and stop there.

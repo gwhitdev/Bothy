@@ -31,6 +31,15 @@ From this, Bothy makes:
 
 When you need more control, use the parts below. `Manage` uses the same parts.
 
+## Principles
+
+Bothy has ten [principles](docs/principles.md). Four of them explain most of the design:
+
+- Say it one time. One declaration makes the form, the checks, the API and the AI tool.
+- Safe by default, open by name. You must write a name such as `AllOwners` to leave a protection.
+- Fail at the start. A wrong declaration stops the app before a user sees it.
+- One door for people and programs. A person decides about a step that nobody can undo.
+
 ## Documentation
 
 Read it [on GitHub](docs/documentation.md), or as a website with search:
