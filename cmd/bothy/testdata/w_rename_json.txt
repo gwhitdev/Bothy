@@ -16,8 +16,7 @@ $ bothy rename field leaves to departs in trips --in APP --json
       "notes": [
         "bothy changes 1 use of Trip.Leaves in Go.",
         "Keep was:\"leaves\" until each copy of the app has started one time with it.",
-        "The JSON API and the MCP tools now use departs, not leaves. Tell the people who call the API.",
-        "Check main.go:21. A string has the word leaves. If it is SQL or a column, change it before you deploy: bothy does not change strings, and the checks cannot find this. \" leaves on \""
+        "The JSON API and the MCP tools now use departs, not leaves. Tell the people who call the API."
       ],
       "written": false
     },

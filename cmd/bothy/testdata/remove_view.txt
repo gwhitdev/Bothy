@@ -1,9 +1,0 @@
-$ bothy remove the view trips
----
-bothy remove view trips
-
-Removes  the files and the lines in main.go of the view trips.
-Data     The table and its data stay in the database.
-
-Nothing is written. This version of bothy writes code for each sentence with create, add or rename.
-exit 0

@@ -1,0 +1,57 @@
+@ made
+$ bothy remove page /about --in APP --yes
+---
+bothy remove page /about called About
+
+Plan for APP.
+
+Remove file page_about.go (19 lines)
+
+Change main.go
+  -   18      app.Menu = []string{"/trips", "/kits", "/packs", "/about"}
+  +   18      app.Menu = []string{"/trips", "/kits", "/packs"}
+  -   26      addPageAbout(app)
+
+Notes
+  Your own changes in these files go too. Use git to get them back.
+
+Changed main.go.
+Removed page_about.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== main.go
+// An app where bothy made a part of each kind, for the tests of remove.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Name   string `max:"80"`
+	Leaves string `kind:"date"`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips", "/kits", "/packs"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+	})
+	app.Templates(views, "views")
+	addKits(app)
+	addPacks(app)
+	addArchiveTrip(app)
+	addJobOldIdeas(app)
+	addLogs(app)
+	app.Run()
+}
+
+// lastArchive is code that a person wrote. It uses the input of archive_trip.
+func lastArchive() ArchiveTrip { return ArchiveTrip{} }

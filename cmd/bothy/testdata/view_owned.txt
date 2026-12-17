@@ -139,6 +139,7 @@ New file entries_test.go
 
   import (
   	"encoding/json"
+  	"fmt"
   	"html"
   	"io"
   	"net/http"
@@ -186,13 +187,18 @@ New file entries_test.go
   	}
   	id, _ := res["id"].(string)
 
-  	change := map[string]any{"id": id, "day": "2027-02-28", "work": "On site", "place": "Second", "minutes": 5}
+  	change := map[string]any{"id": id, "day": "2027-02-28", "work": "On site", "place": "Second", "minutes": 6}
   	if code, res := entriesCall(t, server.URL, "bob", "change_entry", change); code == 200 {
   		t.Errorf("bob changed the entry of ann: %v", res)
   	}
   	if code, res := entriesCall(t, server.URL, "ann", "change_entry", change); code != 200 {
   		t.Fatalf("change_entry: %d %v", code, res)
   	}
+  	r, _ := entries.Get(nil, id)
+  	entriesSaved(t, "day", r.Data.Day, change["day"])
+  	entriesSaved(t, "work", r.Data.Work, change["work"])
+  	entriesSaved(t, "place", r.Data.Place, change["place"])
+  	entriesSaved(t, "minutes", r.Data.Minutes, change["minutes"])
 
   	// A program must ask a person before it removes a entry. Nothing changes until then.
   	if code, res := entriesCall(t, server.URL, "ann", "remove_entry", map[string]any{"id": id}); code != 202 {
@@ -217,6 +223,14 @@ New file entries_test.go
   		if !strings.Contains(string(page), id) {
   			t.Errorf("%s does not show the entry", path)
   		}
+  	}
+  }
+
+  // entriesSaved checks that a field has the value that the change sent.
+  func entriesSaved(t *testing.T, field string, got, want any) {
+  	t.Helper()
+  	if fmt.Sprint(got) != fmt.Sprint(want) {
+  		t.Errorf("change_entry did not save %s: %v, want %v", field, got, want)
   	}
   }
 
@@ -299,7 +313,8 @@ Change main.go
   +   23      app.Templates(views, "views")
   +   24      addEntries(app)
 
-Wrote entries.go, views/entries.html, views/entry.html, entries_test.go, views.go and main.go.
+Wrote entries.go, views/entries.html, views/entry.html, entries_test.go and views.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct
@@ -410,6 +425,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -457,13 +473,18 @@ func TestEntries(t *testing.T) {
 	}
 	id, _ := res["id"].(string)
 
-	change := map[string]any{"id": id, "day": "2027-02-28", "work": "On site", "place": "Second", "minutes": 5}
+	change := map[string]any{"id": id, "day": "2027-02-28", "work": "On site", "place": "Second", "minutes": 6}
 	if code, res := entriesCall(t, server.URL, "bob", "change_entry", change); code == 200 {
 		t.Errorf("bob changed the entry of ann: %v", res)
 	}
 	if code, res := entriesCall(t, server.URL, "ann", "change_entry", change); code != 200 {
 		t.Fatalf("change_entry: %d %v", code, res)
 	}
+	r, _ := entries.Get(nil, id)
+	entriesSaved(t, "day", r.Data.Day, change["day"])
+	entriesSaved(t, "work", r.Data.Work, change["work"])
+	entriesSaved(t, "place", r.Data.Place, change["place"])
+	entriesSaved(t, "minutes", r.Data.Minutes, change["minutes"])
 
 	// A program must ask a person before it removes a entry. Nothing changes until then.
 	if code, res := entriesCall(t, server.URL, "ann", "remove_entry", map[string]any{"id": id}); code != 202 {
@@ -488,6 +509,14 @@ func TestEntries(t *testing.T) {
 		if !strings.Contains(string(page), id) {
 			t.Errorf("%s does not show the entry", path)
 		}
+	}
+}
+
+// entriesSaved checks that a field has the value that the change sent.
+func entriesSaved(t *testing.T, field string, got, want any) {
+	t.Helper()
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("change_entry did not save %s: %v, want %v", field, got, want)
 	}
 }
 

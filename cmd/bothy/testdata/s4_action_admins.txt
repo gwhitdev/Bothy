@@ -35,7 +35,8 @@ Change main.go
 Notes
   The action answers 501 until you write its work in action_archive_trip.go. Forms, the API and MCP show it now.
 
-Wrote action_archive_trip.go and main.go.
+Wrote action_archive_trip.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

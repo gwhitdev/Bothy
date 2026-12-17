@@ -1,0 +1,8 @@
+@ made
+$ bothy remove section packs --in APP
+---
+bothy remove section packs
+Log.Pack links to the table packs, and Bothy needs that table at the start.
+Remove the link first: bothy remove field pack from logs
+exit 2
+=== no file changed

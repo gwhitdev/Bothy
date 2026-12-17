@@ -30,7 +30,8 @@ Change main.go
   +    8      app.Menu = []string{"/about"}
   +    9      addPageAbout(app)
 
-Wrote page_about.go and main.go.
+Wrote page_about.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

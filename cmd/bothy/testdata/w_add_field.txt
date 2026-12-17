@@ -11,7 +11,7 @@ Change main.go
 Notes
   Old rows get an empty notes. The JSON API and the MCP tools get the field notes.
 
-Wrote main.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

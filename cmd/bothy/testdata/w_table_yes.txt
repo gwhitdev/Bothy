@@ -28,7 +28,8 @@ New file kit.go
 Change main.go
   +   23      addKit(app)
 
-Wrote kit.go and main.go.
+Wrote kit.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

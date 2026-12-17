@@ -33,7 +33,8 @@ Change main.go
 Notes
   The path has a part that changes, so the page is not in the menu. Link to it from a different page.
 
-Wrote page_trips_id_print.go and main.go.
+Wrote page_trips_id_print.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

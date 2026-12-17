@@ -29,7 +29,8 @@ Change main.go
   +   18      app.Menu = []string{"/trips", "/packs"}
   +   23      addPacks(app)
 
-Write these files? [y/N] Wrote packs.go and main.go.
+Write these files? [y/N] Wrote packs.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

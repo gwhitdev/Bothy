@@ -28,7 +28,8 @@ Change main.go
 Notes
   The checks run the script on an empty database. Make a backup before the app runs it on real data.
 
-Wrote migration_booked_view.go and main.go.
+Wrote migration_booked_view.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

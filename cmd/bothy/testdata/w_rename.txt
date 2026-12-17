@@ -18,7 +18,7 @@ Notes
   Check main.go:20. A string has the word name. If it is SQL or a column, change it before you deploy: bothy does not change strings, and the checks cannot find this. "1 order by name"
   Check views/trip.html:1. A template uses .Name, and bothy does not change templates: <h1>{{.Data.Name}}</h1>
 
-Wrote main.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

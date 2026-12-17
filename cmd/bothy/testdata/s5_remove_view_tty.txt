@@ -1,0 +1,31 @@
+@ made
+$ bothy remove the view kits --in APP
+< n
+---
+bothy remove view kits
+
+Plan for APP.
+
+Remove file views.go (8 lines)
+
+Remove file kits.go (94 lines)
+
+Remove file kits_test.go (166 lines)
+
+Remove file views/kits.html (6 lines)
+
+Remove file views/kit.html (17 lines)
+
+Change main.go
+  -   18      app.Menu = []string{"/trips", "/kits", "/packs", "/about"}
+  +   18      app.Menu = []string{"/trips", "/packs", "/about"}
+  -   23      app.Templates(views, "views")
+  -   24      addKits(app)
+
+Notes
+  The table kits and its data stay in the database. Programs that call its actions now get 404.
+  Your own changes in these files go too. Use git to get them back.
+
+Write these files? [y/N] Nothing is written.
+exit 0
+=== no file changed

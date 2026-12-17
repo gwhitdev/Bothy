@@ -126,6 +126,7 @@ New file geese_test.go
 
   import (
   	"encoding/json"
+  	"fmt"
   	"html"
   	"io"
   	"net/http"
@@ -174,9 +175,8 @@ New file geese_test.go
   	if code, res := geeseCall(t, server.URL, "ann", "change_goose", change); code != 200 {
   		t.Fatalf("change_goose: %d %v", code, res)
   	}
-  	if r, _ := geese.Get(nil, id); r.Data.Name != change["name"] {
-  		t.Errorf("the change is not in the table: %v", r.Data)
-  	}
+  	r, _ := geese.Get(nil, id)
+  	geeseSaved(t, "name", r.Data.Name, change["name"])
 
   	// A program must ask a person before it removes a goose. Nothing changes until then.
   	if code, res := geeseCall(t, server.URL, "ann", "remove_goose", map[string]any{"id": id}); code != 202 {
@@ -201,6 +201,14 @@ New file geese_test.go
   		if !strings.Contains(string(page), html.EscapeString(change["name"].(string))) {
   			t.Errorf("%s does not show the goose", path)
   		}
+  	}
+  }
+
+  // geeseSaved checks that a field has the value that the change sent.
+  func geeseSaved(t *testing.T, field string, got, want any) {
+  	t.Helper()
+  	if fmt.Sprint(got) != fmt.Sprint(want) {
+  		t.Errorf("change_goose did not save %s: %v, want %v", field, got, want)
   	}
   }
 

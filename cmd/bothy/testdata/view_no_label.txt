@@ -132,6 +132,7 @@ New file readings_test.go
 
   import (
   	"encoding/json"
+  	"fmt"
   	"html"
   	"io"
   	"net/http"
@@ -182,10 +183,14 @@ New file readings_test.go
   	}
   	id, _ := res["id"].(string)
 
-  	change := map[string]any{"id": id, "value": 0, "taken": "2027-02-28", "trip": parentTrips}
+  	change := map[string]any{"id": id, "value": 1, "taken": "2027-02-28", "trip": parentTrips}
   	if code, res := readingsCall(t, server.URL, "ann", "change_reading", change); code != 200 {
   		t.Fatalf("change_reading: %d %v", code, res)
   	}
+  	r, _ := readings.Get(nil, id)
+  	readingsSaved(t, "value", r.Data.Value, change["value"])
+  	readingsSaved(t, "taken", r.Data.Taken, change["taken"])
+  	readingsSaved(t, "trip", r.Data.Trip, change["trip"])
 
   	// A program must ask a person before it removes a reading. Nothing changes until then.
   	if code, res := readingsCall(t, server.URL, "ann", "remove_reading", map[string]any{"id": id}); code != 202 {
@@ -210,6 +215,14 @@ New file readings_test.go
   		if !strings.Contains(string(page), id) {
   			t.Errorf("%s does not show the reading", path)
   		}
+  	}
+  }
+
+  // readingsSaved checks that a field has the value that the change sent.
+  func readingsSaved(t *testing.T, field string, got, want any) {
+  	t.Helper()
+  	if fmt.Sprint(got) != fmt.Sprint(want) {
+  		t.Errorf("change_reading did not save %s: %v, want %v", field, got, want)
   	}
   }
 
@@ -292,7 +305,8 @@ Change main.go
   +   23      app.Templates(views, "views")
   +   24      addReadings(app)
 
-Wrote readings.go, views/readings.html, views/reading.html, readings_test.go, views.go and main.go.
+Wrote readings.go, views/readings.html, views/reading.html, readings_test.go and views.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct
@@ -424,6 +438,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -474,10 +489,14 @@ func TestReadings(t *testing.T) {
 	}
 	id, _ := res["id"].(string)
 
-	change := map[string]any{"id": id, "value": 0, "taken": "2027-02-28", "trip": parentTrips}
+	change := map[string]any{"id": id, "value": 1, "taken": "2027-02-28", "trip": parentTrips}
 	if code, res := readingsCall(t, server.URL, "ann", "change_reading", change); code != 200 {
 		t.Fatalf("change_reading: %d %v", code, res)
 	}
+	r, _ := readings.Get(nil, id)
+	readingsSaved(t, "value", r.Data.Value, change["value"])
+	readingsSaved(t, "taken", r.Data.Taken, change["taken"])
+	readingsSaved(t, "trip", r.Data.Trip, change["trip"])
 
 	// A program must ask a person before it removes a reading. Nothing changes until then.
 	if code, res := readingsCall(t, server.URL, "ann", "remove_reading", map[string]any{"id": id}); code != 202 {
@@ -502,6 +521,14 @@ func TestReadings(t *testing.T) {
 		if !strings.Contains(string(page), id) {
 			t.Errorf("%s does not show the reading", path)
 		}
+	}
+}
+
+// readingsSaved checks that a field has the value that the change sent.
+func readingsSaved(t *testing.T, field string, got, want any) {
+	t.Helper()
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("change_reading did not save %s: %v, want %v", field, got, want)
 	}
 }
 

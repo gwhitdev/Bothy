@@ -126,6 +126,7 @@ New file notes_test.go
 
   import (
   	"encoding/json"
+  	"fmt"
   	"html"
   	"io"
   	"net/http"
@@ -174,9 +175,8 @@ New file notes_test.go
   	if code, res := notesCall(t, server.URL, "ann", "change_note", change); code != 200 {
   		t.Fatalf("change_note: %d %v", code, res)
   	}
-  	if r, _ := notes.Get(nil, id); r.Data.Text != change["text"] {
-  		t.Errorf("the change is not in the table: %v", r.Data)
-  	}
+  	r, _ := notes.Get(nil, id)
+  	notesSaved(t, "text", r.Data.Text, change["text"])
 
   	// A program must ask a person before it removes a note. Nothing changes until then.
   	if code, res := notesCall(t, server.URL, "ann", "remove_note", map[string]any{"id": id}); code != 202 {
@@ -201,6 +201,14 @@ New file notes_test.go
   		if !strings.Contains(string(page), html.EscapeString(change["text"].(string))) {
   			t.Errorf("%s does not show the note", path)
   		}
+  	}
+  }
+
+  // notesSaved checks that a field has the value that the change sent.
+  func notesSaved(t *testing.T, field string, got, want any) {
+  	t.Helper()
+  	if fmt.Sprint(got) != fmt.Sprint(want) {
+  		t.Errorf("change_note did not save %s: %v, want %v", field, got, want)
   	}
   }
 
@@ -272,7 +280,8 @@ Change main.go
   +   18      app.Menu = []string{"/", "/notes"}
   +   19      addNotes(app)
 
-Wrote notes.go, pages/notes.html, pages/note.html, notes_test.go and main.go.
+Wrote notes.go, pages/notes.html, pages/note.html and notes_test.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct
@@ -395,6 +404,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -443,9 +453,8 @@ func TestNotes(t *testing.T) {
 	if code, res := notesCall(t, server.URL, "ann", "change_note", change); code != 200 {
 		t.Fatalf("change_note: %d %v", code, res)
 	}
-	if r, _ := notes.Get(nil, id); r.Data.Text != change["text"] {
-		t.Errorf("the change is not in the table: %v", r.Data)
-	}
+	r, _ := notes.Get(nil, id)
+	notesSaved(t, "text", r.Data.Text, change["text"])
 
 	// A program must ask a person before it removes a note. Nothing changes until then.
 	if code, res := notesCall(t, server.URL, "ann", "remove_note", map[string]any{"id": id}); code != 202 {
@@ -470,6 +479,14 @@ func TestNotes(t *testing.T) {
 		if !strings.Contains(string(page), html.EscapeString(change["text"].(string))) {
 			t.Errorf("%s does not show the note", path)
 		}
+	}
+}
+
+// notesSaved checks that a field has the value that the change sent.
+func notesSaved(t *testing.T, field string, got, want any) {
+	t.Helper()
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("change_note did not save %s: %v, want %v", field, got, want)
 	}
 }
 

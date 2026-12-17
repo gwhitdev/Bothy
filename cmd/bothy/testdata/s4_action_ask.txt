@@ -40,7 +40,8 @@ Notes
   The action answers 501 until you write its work in action_pay_invoice.go. Forms, the API and MCP show it now.
   Change the sentence of AskHuman so that it names the item. A person reads only that sentence before they approve.
 
-Wrote action_pay_invoice.go and main.go.
+Wrote action_pay_invoice.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

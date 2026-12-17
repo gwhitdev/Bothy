@@ -29,7 +29,8 @@ New file job_old_ideas.go
 Change main.go
   +   23      addJobOldIdeas(app)
 
-Wrote job_old_ideas.go and main.go.
+Wrote job_old_ideas.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

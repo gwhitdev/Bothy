@@ -1,0 +1,8 @@
+@ shown
+$ bothy remove field fuel from stoves --in APP
+---
+bothy remove field fuel from stoves
+The field size shows only when fuel has a value: show:"fuel=Gas".
+Change that tag first.
+exit 2
+=== no file changed

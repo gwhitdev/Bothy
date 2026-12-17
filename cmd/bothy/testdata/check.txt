@@ -1,9 +1,0 @@
-$ bothy check
----
-bothy check
-
-Runs     go vet ./..., go run . describe, go test ./...
-Checks   the rules in AGENTS.md
-
-Nothing is written. This version of bothy writes code for each sentence with create, add or rename.
-exit 0

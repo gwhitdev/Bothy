@@ -1,0 +1,10 @@
+@ rules
+$ bothy remove field text from notes --in APP
+---
+bothy remove field text from notes
+Code uses the field Note.Text:
+main.go:63 uses Note.Text
+main.go:64 uses Note.Text
+Change these lines first, then try again.
+exit 2
+=== no file changed

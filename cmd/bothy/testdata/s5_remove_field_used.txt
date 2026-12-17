@@ -1,0 +1,9 @@
+@ made
+$ bothy remove field name from trips --in APP
+---
+bothy remove field name from trips
+Code uses the field Trip.Name:
+main.go:21 uses Trip.Name
+Change these lines first, then try again.
+exit 2
+=== no file changed

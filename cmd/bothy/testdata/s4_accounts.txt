@@ -12,7 +12,7 @@ Notes
   The app gets the pages /sign-in, /account, and /people for admins, and API tokens.
   On the first start, the app makes the account admin and prints its password one time. Change it on the account page.
 
-Wrote main.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

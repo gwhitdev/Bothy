@@ -30,6 +30,7 @@ func TestGolden(t *testing.T) {
 	}
 	for _, name := range files {
 		t.Run(strings.TrimSuffix(filepath.Base(name), ".txt"), func(t *testing.T) {
+			t.Parallel() // Each case has its own copy of an app.
 			b, err := os.ReadFile(name)
 			if err != nil {
 				t.Fatal(err)

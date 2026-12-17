@@ -1,6 +1,6 @@
 # Proposal: Commands in Plain Words
 
-Status: steps 1 to 4 are built in `cmd/bothy`. bothy writes code for each sentence with `create`, `add` or `rename`, and shows the meaning of `remove`, `show` and `check`. Read it with [The Command Line](cli.md).
+Status: steps 1 to 5 are built in `cmd/bothy`. Each sentence of `bothy` works. Read it with [The Command Line](cli.md).
 
 - [The Request](#the-request)
 - [The Decision in Short](#the-decision-in-short)
@@ -255,9 +255,9 @@ If a step fails, `bothy` puts back each file as it was, and shows the error. A s
 | `bothy add field notes as long text to trips` | A new field in the struct |
 | `bothy rename field name to title in trips` | Renames the Go field and each use of it, with the types of Go, and adds `was:"name"`. It shows each string and template that has the old name, and changes none of them |
 | `bothy remove field notes from trips` | Removes the Go field. The plan says that the column and its data stay |
-| `bothy remove view trips` | Removes the files and the lines in `main.go` that `create view` wrote. The table and its data stay |
+| `bothy remove view trips` | Removes the files and the lines in `main.go` that `create view` wrote. The table and its data stay. If code that stays uses a name from those files, or a table links to this one, bothy lists the lines and refuses |
 | `bothy show app` | The same as `go run . describe`, as text |
-| `bothy check` | `go vet`, `describe` and `go test`, and a list of what breaks a rule in `AGENTS.md` |
+| `bothy check` | `go vet`, `describe` and `go test`, and a list of lines to review: an action that removes, pays, sends or publishes without `AskHuman`; SQL on an owned table without `:me`; a page that changes data; a call to a different server in an action; sign-in without `Limit`; a repeated element without a key; each `h.Unsafe` and `AllOwners`. Exit code 8 if there are lines to review |
 
 `rename field` is an example of why the words are worth learning. A developer who renames a Go field without `was` loses the data in that column. The sentence cannot make that mistake.
 
@@ -267,7 +267,7 @@ There is no `remove migration`. A migration that ran must stay. See [Migrations]
 
 `bothy` changes existing files in few, safe places: a field in a struct, and one line before `app.Run()` or in `app.Menu`. It uses `go/ast`, so the result is correct Go. If it cannot find the place (for example, the app has no `app.Run()` in `main`), it writes nothing to that file and shows the line to add.
 
-It never changes a function body that it did not write. It does not keep a record of what it wrote. `remove view` finds the files by their names and the line by its call, and the plan shows each file before it removes it. If you changed `trips.go`, the plan says so.
+It never changes a function body that it did not write. It does not keep a record of what it wrote. `remove view` finds the files by their names and the function in them, and the plan names each file before it removes it. Code that a person wrote in other files, such as a table in `main.go`, is not for `remove`: bothy refuses it. bothy cannot see if you changed a file that it wrote, so the plan says that your changes go too, and git can get them back. `remove field` refuses to remove an owner, because each person would then see each row.
 
 ## The Same Words for app
 
@@ -395,6 +395,6 @@ Principle 9 is the cost. The words are worth learning when they prevent a mistak
 2. **`create table`, `create section`, `add field`, `rename field`.** These need the least code. *Built.*
 3. **`create view`**, with templates, tests and the checks after it writes. *Built.*
 4. **`create page`, `create action`, `create job`, `create migration`, `create accounts`, `create app`.** *Built.*
-5. **`remove`, `show app`, `check`.**
+5. **`remove`, `show app`, `check`.** *Built.*
 6. **The same grammar in `app`.** Change [cli.md](cli.md) step 1 to use it.
 7. **Documentation.** A page `docs/generator.md`, and a section in `AGENTS.md` that tells agents to use `bothy` sentences for new parts.

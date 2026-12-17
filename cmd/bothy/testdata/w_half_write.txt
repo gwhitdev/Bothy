@@ -33,7 +33,8 @@ New file kit.go
 Change main.go
   +   23      addKit(app)
 
-Write these files? [y/N] Wrote kit.go and main.go.
+Write these files? [y/N] Wrote kit.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

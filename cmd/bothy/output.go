@@ -7,37 +7,6 @@ import (
 	"strings"
 )
 
-const notWritten = "Nothing is written. This version of bothy writes code for each sentence with create, add or rename."
-
-// meaning writes what a sentence will do, for the sentences that bothy does
-// not write yet: remove, show and check. A sentence that writes shows a plan.
-func meaning(s *sentence) string {
-	var b strings.Builder
-	line := func(k, v string) { fmt.Fprintf(&b, "%-9s%s\n", k, v) }
-	switch s.Verb + " " + s.Noun {
-	case "remove field":
-		line("Struct", fmt.Sprintf("Removes the field %s from the struct of %s.", camel(s.Name), s.Table))
-		line("Data", "The column and its data stay in the database.")
-	case "remove view", "remove section":
-		line("Removes", fmt.Sprintf("the files and the lines in main.go of the %s %s.", s.Noun, s.Name))
-		line("Data", "The table and its data stay in the database.")
-	case "remove page", "remove action", "remove job":
-		line("Removes", fmt.Sprintf("the %s %s.", s.Noun, s.Name))
-	case "show app":
-		line("Runs", "go run . describe")
-	case "check ":
-		line("Runs", "go vet ./..., go run . describe, go test ./...")
-		line("Checks", "the rules in AGENTS.md")
-	}
-	var out strings.Builder
-	out.WriteString(s.Sentence + "\n\n")
-	if b.Len() > 0 {
-		out.WriteString(b.String() + "\n")
-	}
-	out.WriteString(notWritten + "\n")
-	return out.String()
-}
-
 func fieldLine(f *field) string {
 	if f.Tag == "" {
 		return f.Go + " " + f.GoType

@@ -32,7 +32,8 @@ Change main.go
 Notes
   The action answers 501 until you write its work in action_refresh_totals.go. Forms, the API and MCP show it now.
 
-Wrote action_refresh_totals.go and main.go.
+Wrote action_refresh_totals.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct

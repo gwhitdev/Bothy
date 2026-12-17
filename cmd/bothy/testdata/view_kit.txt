@@ -130,6 +130,7 @@ New file kit_test.go
 
   import (
   	"encoding/json"
+  	"fmt"
   	"html"
   	"io"
   	"net/http"
@@ -174,13 +175,13 @@ New file kit_test.go
   	}
   	id, _ := res["id"].(string)
 
-  	change := map[string]any{"id": id, "item": "Second", "grams": 1}
+  	change := map[string]any{"id": id, "item": "Second", "grams": 2}
   	if code, res := kitCall(t, server.URL, "ann", "change_kit", change); code != 200 {
   		t.Fatalf("change_kit: %d %v", code, res)
   	}
-  	if r, _ := kit.Get(nil, id); r.Data.Item != change["item"] {
-  		t.Errorf("the change is not in the table: %v", r.Data)
-  	}
+  	r, _ := kit.Get(nil, id)
+  	kitSaved(t, "item", r.Data.Item, change["item"])
+  	kitSaved(t, "grams", r.Data.Grams, change["grams"])
 
   	// A program must ask a person before it removes a kit. Nothing changes until then.
   	if code, res := kitCall(t, server.URL, "ann", "remove_kit", map[string]any{"id": id}); code != 202 {
@@ -205,6 +206,14 @@ New file kit_test.go
   		if !strings.Contains(string(page), html.EscapeString(change["item"].(string))) {
   			t.Errorf("%s does not show the kit", path)
   		}
+  	}
+  }
+
+  // kitSaved checks that a field has the value that the change sent.
+  func kitSaved(t *testing.T, field string, got, want any) {
+  	t.Helper()
+  	if fmt.Sprint(got) != fmt.Sprint(want) {
+  		t.Errorf("change_kit did not save %s: %v, want %v", field, got, want)
   	}
   }
 
@@ -287,7 +296,8 @@ Change main.go
   +   23      app.Templates(views, "views")
   +   24      addKit(app)
 
-Wrote kit.go, views/kit.html, views/kit_one.html, kit_test.go, views.go and main.go.
+Wrote kit.go, views/kit.html, views/kit_one.html, kit_test.go and views.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct
@@ -391,6 +401,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -435,13 +446,13 @@ func TestKit(t *testing.T) {
 	}
 	id, _ := res["id"].(string)
 
-	change := map[string]any{"id": id, "item": "Second", "grams": 1}
+	change := map[string]any{"id": id, "item": "Second", "grams": 2}
 	if code, res := kitCall(t, server.URL, "ann", "change_kit", change); code != 200 {
 		t.Fatalf("change_kit: %d %v", code, res)
 	}
-	if r, _ := kit.Get(nil, id); r.Data.Item != change["item"] {
-		t.Errorf("the change is not in the table: %v", r.Data)
-	}
+	r, _ := kit.Get(nil, id)
+	kitSaved(t, "item", r.Data.Item, change["item"])
+	kitSaved(t, "grams", r.Data.Grams, change["grams"])
 
 	// A program must ask a person before it removes a kit. Nothing changes until then.
 	if code, res := kitCall(t, server.URL, "ann", "remove_kit", map[string]any{"id": id}); code != 202 {
@@ -466,6 +477,14 @@ func TestKit(t *testing.T) {
 		if !strings.Contains(string(page), html.EscapeString(change["item"].(string))) {
 			t.Errorf("%s does not show the kit", path)
 		}
+	}
+}
+
+// kitSaved checks that a field has the value that the change sent.
+func kitSaved(t *testing.T, field string, got, want any) {
+	t.Helper()
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("change_kit did not save %s: %v, want %v", field, got, want)
 	}
 }
 

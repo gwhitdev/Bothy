@@ -139,7 +139,8 @@ type exitCode struct {
 
 var exitCodes = []exitCode{
 	{0, "The files are written and the checks pass. Or: the sentence is correct, and nothing is written."},
-	{1, "A check failed. Each file is back as it was."},
+	{1, "A check failed. If bothy wrote files, each file is back as it was."},
 	{2, "The sentence is not correct, a part is missing, or the app cannot take the change. Read the message."},
+	{8, "bothy check found lines to review. The other checks pass."},
 	{9, "A file changed after bothy read it. Nothing is written."},
 }

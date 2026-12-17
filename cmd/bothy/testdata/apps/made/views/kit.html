@@ -1,0 +1,17 @@
+<p><a href="/kits">Kits</a></p>
+
+<div class="head">
+	<h1>{{.Data.Name}}</h1>
+	{{dialog "Remove" "remove_kit" (fix "id" .ID) (button "Remove kit") (say (print "Remove “" .Data.Name "”? You cannot undo this.")) (class "danger")}}
+</div>
+
+<div class="card">
+	{{form "change_kit"
+		(fix "id" .ID)
+		(fill "name" .Data.Name)
+		(fill "notes" .Data.Notes)
+		(fill "trip" .Data.Trip)
+		(button "Save changes")}}
+</div>
+
+<p class="quiet">Added {{time .Created}}</p>

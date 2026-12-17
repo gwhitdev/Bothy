@@ -1,0 +1,65 @@
+@ rules
+$ bothy check --in APP --json
+---
+{
+  "result": {
+    "checks": [
+      {
+        "command": "go vet .",
+        "ok": true
+      },
+      {
+        "command": "go run . describe",
+        "ok": true
+      },
+      {
+        "command": "go test .",
+        "ok": true
+      }
+    ],
+    "review": [
+      {
+        "where": "main.go:36",
+        "rule": "remove_note can remove, and a program can call it without a person. Add bothy.AskHuman with a sentence that names the item."
+      },
+      {
+        "where": "main.go:41",
+        "rule": "add_note calls a different server and can change data. The writer waits for the answer. Use c.After or app.Every."
+      },
+      {
+        "where": "main.go:45",
+        "rule": "log_in signs in. Give it bothy.HumansOnly() and bothy.Limit, so a program cannot guess passwords."
+      },
+      {
+        "where": "main.go:57",
+        "rule": "SQL on the table notes, which has an owner, without :me. Bothy refuses it when it runs. Limit the rows with :me, such as: where person = :me."
+      },
+      {
+        "where": "main.go:60",
+        "rule": "c.Exec in a page. A page cannot change data, and SQLite refuses it. Use an action."
+      },
+      {
+        "where": "main.go:60",
+        "rule": "SQL on the table notes, which has an owner, without :me. Bothy refuses it when it runs. Limit the rows with :me, such as: where person = :me."
+      },
+      {
+        "where": "main.go:63",
+        "rule": "Each repeated element needs h.Key(row.ID), so a live page can update it."
+      },
+      {
+        "where": "main.go:66",
+        "rule": "h.Unsafe shows HTML as it is. Check that no text from a user is in it."
+      },
+      {
+        "where": "main.go:72",
+        "rule": "AllOwners shows the rows of each person. Use it only on a page for admins."
+      },
+      {
+        "where": "views/list.html:2",
+        "rule": "Each repeated element needs data-key=\"{{.ID}}\", so a live page can update it."
+      }
+    ]
+  }
+}
+exit 8
+=== no file changed

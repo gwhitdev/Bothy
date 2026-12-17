@@ -134,6 +134,7 @@ New file packs_test.go
 
   import (
   	"encoding/json"
+  	"fmt"
   	"html"
   	"io"
   	"net/http"
@@ -188,9 +189,10 @@ New file packs_test.go
   	if code, res := packsCall(t, server.URL, "ann", "change_pack", change); code != 200 {
   		t.Fatalf("change_pack: %d %v", code, res)
   	}
-  	if r, _ := packs.Get(nil, id); r.Data.Name != change["name"] {
-  		t.Errorf("the change is not in the table: %v", r.Data)
-  	}
+  	r, _ := packs.Get(nil, id)
+  	packsSaved(t, "name", r.Data.Name, change["name"])
+  	packsSaved(t, "leaves", r.Data.Leaves, change["leaves"])
+  	packsSaved(t, "paid", r.Data.Paid, change["paid"])
 
   	// A program must ask a person before it removes a pack. Nothing changes until then.
   	if code, res := packsCall(t, server.URL, "ann", "remove_pack", map[string]any{"id": id}); code != 202 {
@@ -215,6 +217,14 @@ New file packs_test.go
   		if !strings.Contains(string(page), html.EscapeString(change["name"].(string))) {
   			t.Errorf("%s does not show the pack", path)
   		}
+  	}
+  }
+
+  // packsSaved checks that a field has the value that the change sent.
+  func packsSaved(t *testing.T, field string, got, want any) {
+  	t.Helper()
+  	if fmt.Sprint(got) != fmt.Sprint(want) {
+  		t.Errorf("change_pack did not save %s: %v, want %v", field, got, want)
   	}
   }
 
@@ -297,7 +307,8 @@ Change main.go
   +   23      app.Templates(views, "views")
   +   24      addPacks(app)
 
-Wrote packs.go, views/packs.html, views/pack.html, packs_test.go, views.go and main.go.
+Wrote packs.go, views/packs.html, views/pack.html, packs_test.go and views.go.
+Changed main.go.
 Checks
   go vet .               correct
   go run . describe      correct
@@ -431,6 +442,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -485,9 +497,10 @@ func TestPacks(t *testing.T) {
 	if code, res := packsCall(t, server.URL, "ann", "change_pack", change); code != 200 {
 		t.Fatalf("change_pack: %d %v", code, res)
 	}
-	if r, _ := packs.Get(nil, id); r.Data.Name != change["name"] {
-		t.Errorf("the change is not in the table: %v", r.Data)
-	}
+	r, _ := packs.Get(nil, id)
+	packsSaved(t, "name", r.Data.Name, change["name"])
+	packsSaved(t, "leaves", r.Data.Leaves, change["leaves"])
+	packsSaved(t, "paid", r.Data.Paid, change["paid"])
 
 	// A program must ask a person before it removes a pack. Nothing changes until then.
 	if code, res := packsCall(t, server.URL, "ann", "remove_pack", map[string]any{"id": id}); code != 202 {
@@ -512,6 +525,14 @@ func TestPacks(t *testing.T) {
 		if !strings.Contains(string(page), html.EscapeString(change["name"].(string))) {
 			t.Errorf("%s does not show the pack", path)
 		}
+	}
+}
+
+// packsSaved checks that a field has the value that the change sent.
+func packsSaved(t *testing.T, field string, got, want any) {
+	t.Helper()
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("change_pack did not save %s: %v, want %v", field, got, want)
 	}
 }
 

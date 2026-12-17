@@ -80,15 +80,34 @@ func run(args []string, in io.Reader, out, errOut io.Writer, tty bool) int {
 		}
 		fmt.Fprintf(errOut, "\nThe full sentence:\n  %s\n\n", s.Sentence)
 	}
-	if !writes(s) {
-		text := meaning(s)
-		if asJSON {
-			return result(out, s)
+	switch s.Verb {
+	case "show":
+		if err := showApp(dir, asJSON, out); err != nil {
+			return fail(out, errOut, asJSON, s.Sentence, asSentenceError(err))
 		}
-		fmt.Fprint(out, text)
 		return 0
+	case "check":
+		r, code, err := checkApp(dir)
+		if err != nil {
+			return fail(out, errOut, asJSON, s.Sentence, asSentenceError(err))
+		}
+		if asJSON {
+			result(out, r)
+		} else {
+			fmt.Fprint(out, r.text())
+		}
+		return code
 	}
 	return change(s, dir, asJSON, yes, tty, reader, out, errOut)
+}
+
+// asSentenceError shows a planError as a message without a caret.
+func asSentenceError(err error) error {
+	var pe *planError
+	if errors.As(err, &pe) {
+		return &sentenceError{msg: pe.msg, more: pe.more}
+	}
+	return err
 }
 
 // change shows the plan of a sentence that writes code, and writes it if the
@@ -138,11 +157,16 @@ func change(s *sentence, dir string, asJSON, yes, tty bool, in *bufio.Reader, ou
 		fmt.Fprint(out, p.checksText())
 		fmt.Fprintln(errOut, "A check failed. Each file is back as it was.")
 	default:
-		var names []string
+		done := map[string][]string{}
 		for _, f := range p.Files {
-			names = append(names, f.Path)
+			done[f.Change] = append(done[f.Change], f.Path)
 		}
-		fmt.Fprintf(out, "Wrote %s.\n%s", list(names, "and"), p.checksText())
+		for _, k := range []struct{ change, word string }{{"new", "Wrote"}, {"change", "Changed"}, {"remove", "Removed"}} {
+			if len(done[k.change]) > 0 {
+				fmt.Fprintf(out, "%s %s.\n", k.word, list(done[k.change], "and"))
+			}
+		}
+		fmt.Fprint(out, p.checksText())
 	}
 	return code
 }

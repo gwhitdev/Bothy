@@ -315,11 +315,23 @@ func testValue(f *field, second bool) string {
 		}
 		return strconv.Quote(v)
 	}
+	// A number for the change is different from the one for the add, so the
+	// test sees if the change saves it.
 	num := func() string {
 		v := f.min
 		if v == "" {
 			v = "1"
 			if hi, err := strconv.ParseFloat(f.max, 64); err == nil && hi < 1 {
+				v = f.max
+			}
+		}
+		if second {
+			lo, _ := strconv.ParseFloat(v, 64)
+			hi, err := strconv.ParseFloat(f.max, 64)
+			switch {
+			case err != nil || lo+1 <= hi:
+				v = strconv.FormatFloat(lo+1, 'f', -1, 64)
+			case hi > lo:
 				v = f.max
 			}
 		}
@@ -397,7 +409,7 @@ func viewTest(s *sentence, n viewNames, a *appCode) string {
 	if r, ok := strings.CutPrefix(s.Policy, "bothy.Role("); ok {
 		role = strings.TrimSuffix(r, ")")
 	}
-	imports := []string{"encoding/json", "net/http", "net/http/httptest", "os", "strings", "testing"}
+	imports := []string{"encoding/json", "fmt", "net/http", "net/http/httptest", "os", "strings", "testing"}
 	if pages {
 		imports = append(imports, "html", "io", "net/http/cookiejar", "net/url", "regexp")
 	}
@@ -479,8 +491,16 @@ func viewTest(s *sentence, n viewNames, a *appCode) string {
 		w("\tif code, res := %sCall(t, server.URL, \"bob\", \"change_%s\", change); code == 200 {\n\t\tt.Errorf(\"bob changed the %s of ann: %%v\", res)\n\t}\n", s.Name, n.one, n.noun)
 	}
 	w("\tif code, res := %sCall(t, server.URL, \"ann\", \"change_%s\", change); code != 200 {\n\t\tt.Fatalf(\"change_%s: %%d %%v\", code, res)\n\t}\n", s.Name, n.one, n.one)
-	if l != nil {
-		w("\tif r, _ := %s.Get(nil, id); r.Data.%s != change[%q] {\n\t\tt.Errorf(\"the change is not in the table: %%v\", r.Data)\n\t}\n", s.Name, l.Go, l.Name)
+	// Each field that the change sent is in the table now.
+	w("\tr, _ := %s.Get(nil, id)\n", s.Name)
+	second := map[string]string{}
+	for _, f := range s.Fields {
+		second[f.Name] = testValue(f, true)
+	}
+	for _, f := range s.Fields {
+		if f.kind != "owner" && visible(f, s.Fields, second) {
+			w("\t%sSaved(t, %q, r.Data.%s, change[%q])\n", s.Name, f.Name, f.Go, f.Name)
+		}
 	}
 	w("\n\t// A program must ask a person before it removes a %s. Nothing changes until then.\n", n.noun)
 	w("\tif code, res := %sCall(t, server.URL, \"ann\", \"remove_%s\", map[string]any{\"id\": id}); code != 202 {\n\t\tt.Errorf(\"remove_%s: %%d %%v, want 202\", code, res)\n\t}\n", s.Name, n.one, n.one)
@@ -505,6 +525,9 @@ func viewTest(s *sentence, n viewNames, a *appCode) string {
 	w("}\n\n")
 
 	// Helpers.
+	w("// %sSaved checks that a field has the value that the change sent.\n", s.Name)
+	w("func %sSaved(t *testing.T, field string, got, want any) {\n\tt.Helper()\n", s.Name)
+	w("\tif fmt.Sprint(got) != fmt.Sprint(want) {\n\t\tt.Errorf(\"change_%s did not save %%s: %%v, want %%v\", field, got, want)\n\t}\n}\n\n", n.one)
 	w("// %sCall calls an action through the JSON API, as a program does.\n", s.Name)
 	w("func %sCall(t *testing.T, base, token, action string, in map[string]any) (int, map[string]any) {\n\tt.Helper()\n", s.Name)
 	w("\tbody, _ := json.Marshal(in)\n\treq, _ := http.NewRequest(\"POST\", base+\"/api/\"+action, strings.NewReader(string(body)))\n")

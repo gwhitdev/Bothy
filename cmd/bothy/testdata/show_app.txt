@@ -1,8 +1,0 @@
-$ bothy show app
----
-bothy show app
-
-Runs     go run . describe
-
-Nothing is written. This version of bothy writes code for each sentence with create, add or rename.
-exit 0

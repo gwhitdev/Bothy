@@ -67,7 +67,7 @@ func writes(s *sentence) bool {
 		"create page", "create action", "create job", "create migration", "create accounts", "create app":
 		return true
 	}
-	return false
+	return s.Verb == "remove"
 }
 
 func makePlan(s *sentence, dir string) (*plan, error) {
@@ -99,6 +99,10 @@ func makePlan(s *sentence, dir string) (*plan, error) {
 		err = p.newMigration(s, edits)
 	case "create accounts":
 		err = p.newAccounts(edits)
+	default:
+		if s.Verb == "remove" {
+			err = p.remove(s, edits)
+		}
 	case "add field":
 		err = p.addField(s, edits)
 	case "rename field":
@@ -112,6 +116,7 @@ func makePlan(s *sentence, dir string) (*plan, error) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
+	defer p.dropDoneNotes()
 	for _, n := range names {
 		after := apply(a.src[n], edits[n])
 		out, err := format.Source(after)
@@ -121,6 +126,29 @@ func makePlan(s *sentence, dir string) (*plan, error) {
 		p.Files = append(p.Files, &fileWrite{Path: n, Change: "change", Content: string(out), Diff: diff(string(a.src[n]), string(out)), before: a.src[n]})
 	}
 	return p, nil
+}
+
+var checkNote = regexp.MustCompile(`^Check ([^:]+):(\d+)\.`)
+
+// dropDoneNotes drops a note that asks to check a line that this plan
+// removes or changes itself.
+func (p *plan) dropDoneNotes() {
+	gone := map[string]bool{}
+	for _, f := range p.Files {
+		for _, l := range strings.Split(f.Diff, "\n") {
+			if fs := strings.Fields(l); len(fs) >= 2 && fs[0] == "-" {
+				gone[f.Path+":"+fs[1]] = true
+			}
+		}
+	}
+	var keep []string
+	for _, n := range p.Notes {
+		if m := checkNote.FindStringSubmatch(n); m != nil && gone[m[1]+":"+m[2]] {
+			continue
+		}
+		keep = append(keep, n)
+	}
+	p.Notes = keep
 }
 
 func apply(src []byte, edits []edit) []byte {
@@ -264,6 +292,7 @@ func (p *plan) addField(s *sentence, edits map[string][]edit) error {
 		start, text = p.app.offset(d.st.Fields.Closing), "\n\t"+fieldLine(f)+"\n"
 	}
 	edits[d.file] = append(edits[d.file], edit{off: start, text: text})
+	p.syncAdd(s.Table, f, edits)
 	p.Notes = append(p.Notes, fmt.Sprintf("Old rows get an empty %s. The JSON API and the MCP tools get the field %s.", f.Name, f.Name))
 	if !f.optional && f.kind != "bool" {
 		p.Notes = append(p.Notes, fmt.Sprintf("The field is necessary, so each form and program must now send %s. Add optional to the sentence if that is not correct.", f.Name))
@@ -430,6 +459,8 @@ func (p *plan) text() string {
 			for _, l := range strings.Split(strings.TrimSuffix(f.Content, "\n"), "\n") {
 				b.WriteString(strings.TrimRight("  "+l, " \t") + "\n")
 			}
+		} else if f.Change == "remove" {
+			fmt.Fprintf(&b, "\nRemove file %s (%d lines)\n", f.Path, strings.Count(string(f.before), "\n"))
 		} else {
 			fmt.Fprintf(&b, "\nChange %s\n%s", f.Path, f.Diff)
 		}
@@ -448,7 +479,7 @@ func (p *plan) text() string {
 func (p *plan) write() int {
 	for _, f := range p.Files {
 		now, err := os.ReadFile(filepath.Join(p.App, f.Path))
-		if f.before == nil && err == nil || f.before != nil && !bytes.Equal(now, f.before) {
+		if f.Change == "new" && err == nil || f.Change != "new" && !bytes.Equal(now, f.before) {
 			return 9
 		}
 	}
@@ -456,9 +487,10 @@ func (p *plan) write() int {
 	undo := func() {
 		for _, f := range p.Files {
 			path := filepath.Join(p.App, f.Path)
-			if f.before == nil {
+			if f.Change == "new" {
 				os.Remove(path)
 			} else {
+				os.MkdirAll(filepath.Dir(path), 0o755) // A remove can take a folder.
 				os.WriteFile(path, f.before, 0o644)
 			}
 		}
@@ -473,6 +505,17 @@ func (p *plan) write() int {
 				made = append(made, d)
 				os.MkdirAll(d, 0o755)
 			}
+		}
+		if f.Change == "remove" {
+			if err := os.Remove(path); err != nil {
+				undo()
+				p.Checks = append(p.Checks, checkRun{Command: "remove " + f.Path, Output: err.Error()})
+				return 1
+			}
+			if d := filepath.Dir(path); d != p.App {
+				os.Remove(d) // Only an empty folder goes.
+			}
+			continue
 		}
 		if err := os.WriteFile(path, []byte(f.Content), 0o644); err != nil {
 			undo()
