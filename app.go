@@ -58,9 +58,6 @@ type App struct {
 	Tokens func(token string) (User, bool)
 	// SignInPath is the page for people who are not signed in.
 	SignInPath string
-	// Menu is the paths of the pages to link in the header. A user sees only the
-	// pages that the policies permit.
-	Menu []string
 	// Nav adds more to the page header.
 	Nav func(c *Ctx) h.Node
 	// Start runs one time, before the server accepts requests.
@@ -90,6 +87,7 @@ type App struct {
 	views     *views
 	db        *database
 	jobs      []func()
+	menu      []*Route      // The pages to link in the header. App.Menu sets it.
 	declared  []declaration // For "describe": what each line of the app declares.
 	building  bool          // Bothy declares its own pages, so no line of the app is the cause.
 	ctx       context.Context
@@ -235,17 +233,21 @@ func loadSecret(path string) []byte {
 	return b
 }
 
-// Page adds a page. The path can have parts such as "/notes/{id}"; read them
-// with c.Param. A page cannot change data. Only an action can.
-func (a *App) Page(path, title string, who Policy, view func(c *Ctx) (h.Node, error)) {
-	who.mustBeSet("page " + path)
-	if strings.HasPrefix(path, "/_bothy") || strings.HasPrefix(path, "/do/") || strings.HasPrefix(path, "/api/") {
-		mistake("bothy: the path " + path + " is reserved")
+// Page adds a page without parameters, and returns its handle. For a path
+// such as "/notes/{id}", use PageFor. A page cannot change data. Only an
+// action can.
+func (a *App) Page(path, title string, who Policy, view func(c *Ctx) (h.Node, error)) *Route {
+	a.checkPage(path, who)
+	for _, m := range paramPattern.FindAllString(path, -1) {
+		if name, _ := paramName(m); name != "$" {
+			mistake("bothy: page " + path + " has {" + name + "}. Use bothy.PageFor, with a struct for the parameters")
+		}
 	}
-	a.page(path, title, who, view)
+	return a.page(path, title, who, view)
 }
 
-func (a *App) page(path, title string, who Policy, view func(c *Ctx) (h.Node, error)) {
+func (a *App) page(path, title string, who Policy, view func(c *Ctx) (h.Node, error)) *Route {
+	r := &Route{app: a, path: path, title: title, who: who}
 	at := a.line()
 	a.pages = append(a.pages, pageInfo{path, title, who.name, at, who})
 	a.declare(at, "page "+path+": "+who.name)
@@ -282,6 +284,7 @@ func (a *App) page(path, title string, who Policy, view func(c *Ctx) (h.Node, er
 		}
 		a.write(c, status, c.title, body)
 	})
+	return r
 }
 
 // Files serves static files, usually from an embed.FS, below a path.
@@ -305,11 +308,9 @@ func (a *App) write(c *Ctx, status int, title string, body h.Node) {
 		nav = a.Nav(c)
 	}
 	var links []h.Node
-	for _, m := range a.Menu {
-		for _, p := range a.pages {
-			if p.Path == m && p.who.allows(c) {
-				links = append(links, h.Li(ui.NavLink(c.Path(), p.Path, p.Title)))
-			}
+	for _, r := range a.menu {
+		if r.who.allows(c) {
+			links = append(links, h.Li(ui.NavLink(c.Path(), r.path, r.title)))
 		}
 	}
 	if links != nil {

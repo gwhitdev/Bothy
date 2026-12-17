@@ -204,6 +204,19 @@ type changeOf[T any] struct {
 type onlyID struct {
 	ID string `max:"40"`
 }
+
+// Managed is the result of Manage: the table, and the handles of its pages.
+// It has all methods of Table, such as Count and Where.
+type Managed[T any] struct {
+	*Table[T]
+	List *Route            // The list, such as /trips.
+	Show *RouteFor[RowRef] // One item, such as /trips/{id}.
+}
+
+// RowRef is the parameter of a page for one row, such as /trips/{id}.
+type RowRef struct {
+	ID string `max:"40"`
+}
 type findRows struct {
 	Search string `optional:"" max:"200" help:"Text to look for. Leave it out to get all items."`
 	Page   int    `optional:"" min:"1" help:"The first page is 1. A page has 50 items."`
@@ -221,7 +234,10 @@ type foundRows[T any] struct {
 //
 // For a type Project the actions are list_projects, add_project,
 // change_project and remove_project, when the table name is "projects".
-func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
+//
+// The result is the table, with the handles of the list and of the page for
+// one item. Use List in App.Menu, and Show to link to one item.
+func Manage[T any](a *App, path, title, table string, who Policy) *Managed[T] {
 	who.mustBeSet("section " + title)
 	t := OpenTable[T](a, table)
 	typ := reflect.TypeFor[T]()
@@ -331,7 +347,8 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 		return "Remove “" + label(r) + "” from " + strings.ToLower(title) + "."
 	}))
 
-	a.Page(path, title, who, func(c *Ctx) (h.Node, error) {
+	m := &Managed[T]{Table: t}
+	m.List = a.Page(path, title, who, func(c *Ctx) (h.Node, error) {
 		var cols []Column[T]
 		for _, f := range fields {
 			x := findColumn(t.cols, f.Name)
@@ -344,20 +361,20 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 			}
 			cols = append(cols, Column[T]{Title: f.Label, Sort: sort, Number: f.Kind == "integer" || f.Kind == "number", Cell: func(r Row[T]) any {
 				if f.Name == name {
-					return h.Link(h.Href(path+"/"+r.ID), label(r))
+					return m.Show.Link(c, RowRef{r.ID}, label(r))
 				}
 				return cell(c, f, r)
 			}})
 		}
 		if name == "id" {
-			cols = append([]Column[T]{{Title: "Item", Cell: func(r Row[T]) any { return h.Link(h.Href(path+"/"+r.ID), "Open") }}}, cols...)
+			cols = append([]Column[T]{{Title: "Item", Cell: func(r Row[T]) any { return m.Show.Link(c, RowRef{r.ID}, "Open") }}}, cols...)
 		}
 		return h.Group(ui.Head(title, c.DialogForm("Add "+noun, add, FormClass("stack"))),
 			t.Grid(c, Grid[T]{Caption: title, Columns: cols, Search: search,
 				Empty: ui.Empty("No "+strings.ToLower(title)+" yet", "Use “Add "+noun+"” to make the first one.")})), nil
 	})
-	a.Page(path+"/{id}", title, who, func(c *Ctx) (h.Node, error) {
-		r, ok := t.Get(c, c.Param("id"))
+	m.Show = PageFor(a, path+"/{id}", title, who, func(c *Ctx, p RowRef) (h.Node, error) {
+		r, ok := t.Get(c, p.ID)
 		if !ok {
 			return nil, Fail(404, "This "+noun+" does not exist.")
 		}
@@ -374,7 +391,7 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Table[T] {
 			ui.Card("", c.Form(change, opts...)),
 			h.P(h.Class("quiet"), "Added ", ui.Time(r.Created))), nil
 	})
-	return t
+	return m
 }
 
 // Ago is the time since t in words, such as "3 hours ago".

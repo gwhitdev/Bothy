@@ -60,14 +60,12 @@ app := bothy.NewWith(bothy.Config{
 Set the fields of `App` before you call `Run`:
 
 ```go
-app.Menu = []string{"/", "/trips"}
 app.Style = `:root { --main: light-dark(#5b2a86, #d3b1f2) }`
 app.Start = func() { fmt.Println("Runs one time, before the first request") }
 ```
 
 | Field | Use |
 |---|---|
-| `Menu` | The paths of the pages in the header |
 | `Nav` | More content for the header |
 | `Style` | CSS after the base style |
 | `Script` | [JavaScript](javascript.md) for the app |
@@ -76,6 +74,8 @@ app.Start = func() { fmt.Println("Runs one time, before the first request") }
 | `Users`, `Tokens` | [Authentication](authentication.md#custom-authentication) |
 | `Start` | Code that runs before the first request |
 | `Log` | The [logger](errors.md#logging) |
+
+The menu in the header is not a field. Call [`app.Menu`](pages.md#the-menu) with the handles of the pages.
 
 ## Commands
 

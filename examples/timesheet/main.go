@@ -61,7 +61,7 @@ func main() {
 			return fmt.Sprintf("Remove %d minutes on %s.", e.Data.Minutes, e.Data.Day)
 		}))
 
-	app.Page("/", "Timesheet", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+	home := app.Page("/", "Timesheet", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
 		minutes, _ := bothy.One[int](c, "select coalesce(sum(minutes), 0) from entries where person = :me")
 		return c.View("timesheet.html", map[string]any{
 			"Entries": entries.Where(c, "1 order by day desc limit 50"),
@@ -69,6 +69,6 @@ func main() {
 			"Today":   time.Now().Format(time.DateOnly),
 		})
 	})
-	app.Menu = []string{"/"}
+	app.Menu(home)
 	app.Run()
 }

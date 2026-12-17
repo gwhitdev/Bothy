@@ -8,7 +8,7 @@ If you change Bothy itself, read `docs/principles.md` first. A new function must
 
 1. Can all permitted users see and change all rows? Then use `bothy.Manage[T]` and stop there.
 2. If not, write a struct for the data and call `bothy.OpenTable[T](app, "name")`.
-3. Declare each action with `bothy.Action`, and each page with `app.Page`.
+3. Declare each action with `bothy.Action`, and each page with `app.Page`. A path with `{name}` needs `bothy.PageFor` and a struct for the parameters. Give the page handles to `app.Menu`.
 4. Keep the handle that `bothy.Action` returns. Show the action with `c.Form(handle)` or `c.DialogForm("Button text", handle)`. In a template, use the name: `{{form "name"}}`.
 5. Run `go vet ./...` and `go run . describe`. Read the policies in the output. The part `files` lists each declaration with its file and line.
 
@@ -16,7 +16,12 @@ If you change Bothy itself, read `docs/principles.md` first. A new function must
 
 ```go
 bothy.Action(app, name, about string, who Policy, func(c *Ctx, in In) (Out, error), opts...) *Act[In, Out]
-app.Page(path, title string, who Policy, func(c *Ctx) (h.Node, error))
+app.Page(path, title string, who Policy, func(c *Ctx) (h.Node, error)) *Route
+bothy.PageFor(app, "/trips/{id}", title, who, func(c *Ctx, p TripRef) (h.Node, error)) *RouteFor[TripRef]
+app.Menu(home, trips.List) // Only *Route, in order.
+
+// Links. Link shows nothing if the user cannot open the page.
+route.Href(), route.Link(c, content...), routeFor.Href(p), routeFor.Link(c, p, content...)
 app.Files("/static/", embeddedFS)
 
 // Policies
@@ -26,7 +31,7 @@ Public, SignedIn, Role("admin"), Allow("name", func(c *Ctx) bool)
 HumansOnly(), FormOnly(), MachinesOnly(), ReadOnly(), AskHuman(func(c *Ctx, in In) string), Limit(n, period)
 
 // Sections and accounts
-bothy.Manage[T](app, "/trips", "Trips", "trips", policy) *Table[T]
+bothy.Manage[T](app, "/trips", "Trips", "trips", policy) *Managed[T] // The table, with List *Route and Show *RouteFor[RowRef].
 bothy.AddAccounts(app) *Accounts // Role "admin" manages people.
 
 // Tables. A condition is SQL after "where". It can end with "order by ... limit ...".
@@ -91,6 +96,7 @@ A table field can have any type that works with `encoding/json`. Dates from a fo
 - Do not call another server in an action that changes data. Use `c.After` or `app.Every`.
 - Use a part from `ui` before you write your own HTML.
 - Put `h.Key(row.ID)` on each repeated element.
+- Make a link with `Link` or `Href` from the handle of the page. Do not join a path with `+`.
 - Use `AskHuman` for an action that deletes, pays, sends or publishes.
 - Use `Limit` on sign-in. Make sign-in `HumansOnly`.
 - Do not use `h.Unsafe` with text from a user.

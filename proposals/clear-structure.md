@@ -202,9 +202,9 @@ When to use this shape: when the app has more than one subject. The examples `no
 
 ```go
 type Managed[T any] struct {
-	Table *Table[T]
-	List  *Route
-	Show  *RouteFor[RowRef]
+	*Table[T]                   // Embedded, so trips.Count(...) still works.
+	List *Route
+	Show *RouteFor[RowRef]
 }
 ```
 
@@ -385,8 +385,8 @@ Each step can be merged alone. Each step keeps the current API until the last st
 
 1. **Source lines.** Done. Record the caller in each declaration. Put the line in each error at the start, and group `describe` by file. No change to the API.
 2. **Handles for actions.** Done. `Action` returns `*Act[In, Out]`. `Form` and `DialogForm` accept only a handle. Templates keep the name of the action. Bothy is at version 0, so we changed the signature at once and did not keep the string form for a release. A signature that accepts `any` would hide what the function needs. `MachinesOnly` is not checked by the compiler. See the correction in [section 1](#1-declarations-return-handles).
-3. **Routes.** `app.Page` returns `*Route`. Add `PageFor`, `RouteFor[P]`, `Href`, `Link` and `app.Menu(...)`. Go does not permit a field and a method with the same name, so the field `Menu` becomes `MenuPaths` for one release.
+3. **Routes.** Done. `app.Page` returns `*Route`. Added `PageFor`, `RouteFor[P]`, `Href`, `Link` and `app.Menu(...)`. The field `Menu` is removed at once, not renamed for a release, for the same reason as in step 2. The typed menu needs the handle of the list from `Manage`, so `Manage` returns `*Managed[T]` in this step. `Managed[T]` embeds `*Table[T]`, not a field `Table`, so `trips.Count(...)` still works.
 4. **Templates.** Add `app.Template`, the check of the parse tree at the start, and `href`. Add "Not checked" to `describe`.
-5. **Manage.** Return `*Managed[T]`.
+5. **Manage.** Done in step 3.
 6. **Docs and examples.** Rewrite `docs/structure.md` with the five parts. Move `examples/trips` and `examples/timesheet` to the new shape. Update `AGENTS.md`.
 7. **Remove.** Remove the string forms after one release, as in question 4.

@@ -14,8 +14,8 @@ type Trip struct {
 func main() {
 	app := bothy.New("Trips")
 	bothy.AddAccounts(app)
-	bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
-	app.Menu = []string{"/trips"}
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu(trips.List)
 	app.Run()
 }
 ```

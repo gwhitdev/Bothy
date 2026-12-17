@@ -91,8 +91,11 @@ func setup(app *bothy.App) {
 		return h.Div(h.H1("Documentation"), h.P("Bothy is a web framework in Go for people and programs."),
 			h.P(ui.LinkButton("/installation", "Start with the installation")), contentsList("", true)), nil
 	})
-	app.Page("/{page}", "Documentation", bothy.Public, func(c *bothy.Ctx) (h.Node, error) {
-		p, ok := pages[c.Param("page")]
+	type pageRef struct {
+		Page string `max:"80"`
+	}
+	bothy.PageFor(app, "/{page}", "Documentation", bothy.Public, func(c *bothy.Ctx, ref pageRef) (h.Node, error) {
+		p, ok := pages[ref.Page]
 		if !ok {
 			return nil, bothy.Fail(404, "This page does not exist.")
 		}

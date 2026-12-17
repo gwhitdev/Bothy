@@ -30,9 +30,8 @@ func main() {
 	bothy.AddAccounts(app)
 	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
 	kit := bothy.Manage[Kit](app, "/kit", "Kit", "kit", bothy.SignedIn)
-	app.Menu = []string{"/", "/trips", "/kit"}
 
-	app.Page("/", "Overview", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+	home := app.Page("/", "Overview", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
 		type load struct {
 			Trip   string
 			Grams  int
@@ -47,11 +46,11 @@ func main() {
 		total := kit.Count(c, "1")
 		if total == 0 && !planned {
 			return h.Group(ui.Head("Overview"), ui.Empty("No trips yet", "Add a trip, then add the kit that you will carry.",
-				ui.LinkButton("/trips", "Go to trips"))), nil
+				ui.LinkButton(trips.List.Href(), "Go to trips"))), nil
 		}
-		when := "No date"
+		var when h.Node = h.P("No date")
 		if planned {
-			when = next.Data.Name + ", " + next.Data.Leaves
+			when = h.P(trips.Show.Link(c, bothy.RowRef{ID: next.ID}, next.Data.Name), ", ", next.Data.Leaves)
 		}
 		return h.Group(
 			ui.Head("Overview"),
@@ -60,7 +59,7 @@ func main() {
 				ui.Stat{Name: "Kit", Value: fmt.Sprint(total), Note: fmt.Sprintf("%d packed", kit.Count(c, "packed"))},
 			),
 			ui.Columns(
-				ui.Card("Next trip", h.P(when), h.Each(loads, func(l load) h.Node { return ui.Progress(l.Trip, l.Packed, l.Items) })),
+				ui.Card("Next trip", when, h.Each(loads, func(l load) h.Node { return ui.Progress(l.Trip, l.Packed, l.Items) })),
 				ui.Card("", c.Later("weights", func() h.Node {
 					var bars []ui.Bar
 					for _, l := range loads {
@@ -71,5 +70,6 @@ func main() {
 			),
 		), nil
 	})
+	app.Menu(home, trips.List, kit.List)
 	app.Run()
 }

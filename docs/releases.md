@@ -24,8 +24,13 @@ Changed:
 - A mistake at the start names the file and line of the app: `bothy: trips.go:31: action add_trip has no description`.
 - The output of `describe` has `at` for each page and action, and `files`, the declarations of each file.
 - `AddAccounts` returns the handles `SignIn` and `SignOut`.
+- `app.Page` returns a handle, `*bothy.Route`. A path with `{name}` needs [`bothy.PageFor`](pages.md#parameters) and a struct for the parameters. `app.Page` with braces stops the app at the start.
+- The field `app.Menu` is now a method that takes page handles: `app.Menu(home, trips.List)`. A path in the menu that does not exist was ignored. Now it does not compile.
+- `Manage` returns `*bothy.Managed[T]`. It has all methods of the table, and the handles `List` and `Show`. Where a function needs a `*bothy.Table[T]`, give it `.Table`.
 
 New:
+
+- `Href` and `Link` on a page handle. `Link` shows nothing if the user cannot open the page.
 
 - [owned rows](authorization.md#owned-rows), with the tag `owner`, `:me` in SQL and `c.AllOwners`
 - [reactive forms](reactive-forms.md), with `show`, `computed` and `React`

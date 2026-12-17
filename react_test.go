@@ -36,7 +36,7 @@ func owned(t *testing.T) *secretWorld {
 	a.Users = func(id string) (User, bool) { return User{ID: id, Name: id}, id == "ann" || id == "bob" }
 	a.Tokens = func(s string) (User, bool) { return User{ID: s}, s == "ann" || s == "bob" }
 	Action(a, "sign_in", "Sign in.", Public, func(c *Ctx, in byID) (none, error) { c.GoTo("/diaries"); return none{}, c.SignIn(in.ID) }, HumansOnly())
-	w.diaries = Manage[Diary](a, "/diaries", "Diaries", "diaries", SignedIn)
+	w.diaries = Manage[Diary](a, "/diaries", "Diaries", "diaries", SignedIn).Table
 	w.entries = OpenTable[Entry](a, "entries")
 	a.Migrate("view", "create view every_title as select title from diaries")
 	OpenTable[note](a, "log")
