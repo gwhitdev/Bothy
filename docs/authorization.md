@@ -143,11 +143,16 @@ Each page and action has `at`, the file and line that declared it. The part `fil
 
 ```json
 "files": {
-  "examples/trips/main.go": [
-    "31: table trips",
-    "31: action add_trip: signed-in",
-    "31: page /trips: signed-in",
-    "35: page /: signed-in"
+  "examples/trips/kit.go": [
+    "41: table kit",
+    "42: action add_kit: signed-in",
+    "43: action pack_kit: signed-in",
+    "44: action remove_kit: signed-in",
+    "45: page /kit: signed-in",
+    "46: page /trips/{id}/kit: signed-in"
+  ],
+  "examples/trips/overview.go": [
+    "17: page /: signed-in"
   ]
 }
 ```

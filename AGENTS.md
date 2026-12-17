@@ -1,6 +1,6 @@
 # Bothy for coding agents
 
-Read this file, then `examples/trips/main.go` and `examples/gallery/main.go`. The folder `docs` explains each subject in full.
+Read this file, then the files of `examples/trips` (`main.go`, `kit.go`, `overview.go`) and `examples/gallery/main.go`. The folder `docs` explains each subject in full.
 
 If you change Bothy itself, read `docs/principles.md` first. A new function must pass the test of each principle.
 
@@ -10,7 +10,8 @@ If you change Bothy itself, read `docs/principles.md` first. A new function must
 2. If not, write a struct for the data and call `bothy.OpenTable[T](app, "name")`.
 3. Declare each action with `bothy.Action`, and each page with `app.Page`. A path with `{name}` needs `bothy.PageFor` and a struct for the parameters. Give the page handles to `app.Menu`.
 4. Keep the handle that `bothy.Action` returns. Show the action with `c.Form(handle)` or `c.DialogForm("Button text", handle)`. In a template, use the name: `{{form "name"}}`. Bothy checks the names in templates at the start.
-5. Run `go vet ./...` and `go run . describe`. Read the policies in the output. The part `files` lists each declaration with its file and line.
+5. If the app has more than one subject, give each subject its own file, in this order: data, handles, contents, actions, pages. The contents are one function, such as `addKit`, with one line for each declaration. See `docs/structure.md`.
+6. Run `go vet ./...` and `go run . describe`. Read the policies in the output. The part `files` lists each declaration with its file and line.
 
 ## Signatures
 

@@ -32,6 +32,7 @@ Changed:
 
 New:
 
+- [The shape of a subject file](structure.md#the-shape-of-a-subject-file) for a larger app. `examples/trips` and `examples/timesheet` use it.
 - `href` for templates: `{{href "/trips/{id}" .ID}}`.
 - `not_checked` in the output of `describe`: the calls in templates that Bothy cannot check.
 - `Href` and `Link` on a page handle. `Link` shows nothing if the user cannot open the page.

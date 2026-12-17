@@ -105,6 +105,10 @@ var prelude = map[string]string{
 	"home":     "var home *bothy.Route",
 	"about":    "var about *bothy.Route",
 	"report":   "var report *bothy.Template",
+	// Subjects in other files, for a sample of main.go.
+	"Kits":        "type Kits struct{ List *bothy.Route }",
+	"addKit":      "func addKit(app *bothy.App, trips *bothy.Managed[Trip]) *Kits { return nil }",
+	"addOverview": "func addOverview(app *bothy.App, trips *bothy.Managed[Trip], kit *Kits) *bothy.Route { return nil }",
 }
 var imports = map[string]string{"bothy": "bothy", "h": "bothy/h", "ui": "bothy/ui", "fmt": "fmt", "os": "os", "io": "io", "http": "net/http",
 	"slog": "log/slog", "embed": "embed", "fs": "io/fs", "slices": "slices", "strings": "strings", "time": "time"}

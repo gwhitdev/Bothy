@@ -53,7 +53,7 @@ go run ./docs
 You need Go 1.24 and a C compiler (`gcc` or `clang`). The first build compiles SQLite and takes about 30 seconds or more. Later builds are fast.
 
 ```sh
-go run ./examples/trips     # accounts, two linked tables, SQL, a chart
+go run ./examples/trips     # accounts, two linked tables, SQL, a chart, one file for each subject
 go run ./examples/timesheet # private rows, a form that reacts, HTML templates
 go run ./examples/gallery   # all UI parts
 go run ./examples/notes     # the smallest app
