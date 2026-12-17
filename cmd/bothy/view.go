@@ -76,6 +76,9 @@ func (p *plan) newView(s *sentence, edits map[string][]edit) error {
 	if !a.users {
 		return errNoUsers
 	}
+	if a.pages["/"+s.Name] {
+		return &planError{fmt.Sprintf("The app already has the page /%s.", s.Name), ""}
+	}
 	if !a.accounts {
 		p.Notes = append(p.Notes, "The app has its own sign-in, so the test uses tokens and does not open the pages. Open them in a browser to check them.")
 	}

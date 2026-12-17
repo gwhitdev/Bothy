@@ -1,6 +1,6 @@
 # Proposal: Commands in Plain Words
 
-Status: steps 1 to 3 are built in `cmd/bothy`. bothy reads each sentence. It writes code for `create view`, `create table`, `create section`, `add field` and `rename field`, and shows the meaning of the others. Read it with [The Command Line](cli.md).
+Status: steps 1 to 4 are built in `cmd/bothy`. bothy writes code for each sentence with `create`, `add` or `rename`, and shows the meaning of `remove`, `show` and `check`. Read it with [The Command Line](cli.md).
 
 - [The Request](#the-request)
 - [The Decision in Short](#the-decision-in-short)
@@ -242,16 +242,16 @@ If a step fails, `bothy` puts back each file as it was, and shows the error. A s
 
 | Sentence | Result |
 |---|---|
-| `bothy create app trips` | A folder with `main.go`, accounts and an empty menu |
-| `bothy create accounts` | Adds `bothy.AddAccounts(app)` to `main.go` |
+| `bothy create app trips --in examples` | A folder with `main.go`, accounts and a start page. It must be in the Bothy module now |
+| `bothy create accounts` | Adds `bothy.AddAccounts(app)` to `main.go`, after `bothy.New` |
 | `bothy create view trips with ...` | Table, actions, template pages and tests |
 | `bothy create section trips with ...` | A struct and one `bothy.Manage` |
 | `bothy create table kit with ...` | A struct and `OpenTable`, without pages or actions |
-| `bothy create page /about called About for everyone` | A page in Go that shows a heading |
-| `bothy create action archive_trip for admins` | An action with an input struct, which returns an error "Not written yet" |
+| `bothy create page /about called About for everyone` | A page in Go that shows a heading. A path without `{...}` goes in the menu |
+| `bothy create action archive_trip with id, reason as long text for admins` | An action with an input struct. It answers 501 "not written yet" until you write its work, so a caller never thinks that it did something. A field can be called `id` here |
 | `bothy create action pay_invoice ...` | Same. A name that starts with `remove`, `delete`, `pay`, `send` or `publish` gets `AskHuman` |
 | `bothy create job "old ideas" every hour` | `app.Every(time.Hour, "old ideas", ...)` |
-| `bothy create migration "booked view"` | `app.Migrate("booked view", "")`, after the last `OpenTable` |
+| `bothy create migration "booked view" with "create view ..."` or `from booked.sql` | `app.Migrate` with the SQL. bothy refuses a migration without SQL: Bothy runs a script one time, so SQL added after the first start would never run |
 | `bothy add field notes as long text to trips` | A new field in the struct |
 | `bothy rename field name to title in trips` | Renames the Go field and each use of it, with the types of Go, and adds `was:"name"`. It shows each string and template that has the old name, and changes none of them |
 | `bothy remove field notes from trips` | Removes the Go field. The plan says that the column and its data stay |
@@ -394,7 +394,7 @@ Principle 9 is the cost. The words are worth learning when they prevent a mistak
 1. **The parser and `bothy help`.** The words, the field types and the policies, with golden tests. No files are written. *Built.*
 2. **`create table`, `create section`, `add field`, `rename field`.** These need the least code. *Built.*
 3. **`create view`**, with templates, tests and the checks after it writes. *Built.*
-4. **`create page`, `create action`, `create job`, `create migration`, `create accounts`, `create app`.**
+4. **`create page`, `create action`, `create job`, `create migration`, `create accounts`, `create app`.** *Built.*
 5. **`remove`, `show app`, `check`.**
 6. **The same grammar in `app`.** Change [cli.md](cli.md) step 1 to use it.
 7. **Documentation.** A page `docs/generator.md`, and a section in `AGENTS.md` that tells agents to use `bothy` sentences for new parts.

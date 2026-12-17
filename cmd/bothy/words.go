@@ -27,12 +27,13 @@ var nouns = map[string][]string{
 // clauses lists the clauses that a noun accepts after create, in the order
 // that help shows them.
 var clauses = map[string][]string{
-	"view":    {"with", "for", "owned by each person", "singular"},
-	"section": {"with", "for", "owned by each person", "singular"},
-	"table":   {"with", "owned by each person", "singular"},
-	"page":    {"called", "for"},
-	"action":  {"for"},
-	"job":     {"every"},
+	"view":      {"with", "for", "owned by each person", "singular"},
+	"section":   {"with", "for", "owned by each person", "singular"},
+	"table":     {"with", "owned by each person", "singular"},
+	"page":      {"called", "for"},
+	"action":    {"with", "for"},
+	"migration": {"with", "from"},
+	"job":       {"every"},
 }
 
 // reserved words cannot be the name of a field, because they would end it.
@@ -57,9 +58,9 @@ var forms = []form{
 	{"create", "section", "bothy create section trips with name, leaves as date [for who] [owned by each person]", "A struct and one bothy.Manage. Use it if you will not change the pages."},
 	{"create", "table", "bothy create table kit with item, grams as number [owned by each person]", "A struct and OpenTable, without pages or actions."},
 	{"create", "page", "bothy create page /about [called About] [for who]", "A page written in Go."},
-	{"create", "action", "bothy create action archive_trip [for who]", "An action with an input struct. A name that starts with remove, delete, pay, send or publish asks a person first."},
+	{"create", "action", "bothy create action archive_trip [with id, reason as long text] [for who]", "An action with an input struct. A name that starts with remove, delete, pay, send or publish asks a person first."},
 	{"create", "job", `bothy create job "old ideas" every hour`, "A function that runs again and again while the app runs."},
-	{"create", "migration", `bothy create migration "booked view"`, "An SQL script that runs one time for each database."},
+	{"create", "migration", `bothy create migration "booked view" with "create view booked as ..." | from booked.sql`, "An SQL script that runs one time for each database. It needs its SQL now, because a script runs one time."},
 	{"add", "field", "bothy add field notes as long text to trips", "A new field in a struct, and a new column."},
 	{"rename", "field", "bothy rename field name to title in trips", `Renames the field and adds was:"name", so the data stays.`},
 	{"remove", "field", "bothy remove field notes from trips", "Removes the field from the struct. The column and its data stay."},

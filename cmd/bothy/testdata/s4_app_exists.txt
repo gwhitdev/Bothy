@@ -1,0 +1,8 @@
+@ basic
+$ bothy create app views --in APP
+---
+bothy create app views
+The folder APP/views is already there.
+Use a different name, or --in a different folder.
+exit 2
+=== no file changed

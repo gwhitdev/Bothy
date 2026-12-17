@@ -15,12 +15,12 @@ Sentences
       A struct and OpenTable, without pages or actions.
   bothy create page /about [called About] [for who]
       A page written in Go.
-  bothy create action archive_trip [for who]
+  bothy create action archive_trip [with id, reason as long text] [for who]
       An action with an input struct. A name that starts with remove, delete, pay, send or publish asks a person first.
   bothy create job "old ideas" every hour
       A function that runs again and again while the app runs.
-  bothy create migration "booked view"
-      An SQL script that runs one time for each database.
+  bothy create migration "booked view" with "create view booked as ..." | from booked.sql
+      An SQL script that runs one time for each database. It needs its SQL now, because a script runs one time.
   bothy add field notes as long text to trips
       A new field in a struct, and a new column.
   bothy rename field name to title in trips

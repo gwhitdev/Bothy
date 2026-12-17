@@ -1,0 +1,37 @@
+@ basic
+$ bothy create migration "bad" with "creat tabel x (a)" --in APP --yes
+---
+bothy create migration bad with "creat tabel x (a)"
+
+Plan for APP.
+
+New file migration_bad.go
+  package main
+
+  import "bothy"
+
+  // addMigrationBad declares the migration "bad". bothy wrote the first version from this sentence:
+  //
+  //	bothy create migration bad with "creat tabel x (a)"
+  //
+  // Bothy runs it one time for each database, by its name. Do not change it
+  // after it runs: add a new migration.
+  func addMigrationBad(app *bothy.App) {
+  	app.Migrate("bad", `
+  		creat tabel x (a)
+  	`)
+  }
+
+Change main.go
+  +   23      addMigrationBad(app)
+
+Notes
+  The checks run the script on an empty database. Make a backup before the app runs it on real data.
+
+Checks
+  go vet .               correct
+  go run . describe      failed
+    panic: bothy: migration bad: sqlite: near "creat": syntax error (1)
+A check failed. Each file is back as it was.
+exit 1
+=== no file changed

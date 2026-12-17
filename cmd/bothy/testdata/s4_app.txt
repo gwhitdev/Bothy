@@ -1,0 +1,67 @@
+@ plain
+$ bothy create app hikes --in APP --yes
+---
+bothy create app hikes
+
+Plan for APP.
+
+New file hikes/main.go
+  // Hikes is a Bothy app. bothy wrote the first version from this sentence:
+  //
+  //	bothy create app hikes
+  //
+  // Add a part with a sentence, such as:
+  //
+  //	bothy create view notes with text as long text --in APP/hikes
+  package main
+
+  import (
+  	"bothy"
+  	"bothy/h"
+  	"bothy/ui"
+  )
+
+  func main() {
+  	app := bothy.New("Hikes")
+  	bothy.AddAccounts(app)
+  	app.Page("/", "Hikes", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+  		return h.Group(ui.Head("Hikes"), h.P("Write the content of this page.")), nil
+  	})
+  	app.Menu = []string{"/"}
+  	app.Run()
+  }
+
+Notes
+  On the first start, the app makes the account admin and prints its password one time.
+  Start it with: go run ./APP/hikes
+
+Wrote hikes/main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== hikes/main.go
+// Hikes is a Bothy app. bothy wrote the first version from this sentence:
+//
+//	bothy create app hikes
+//
+// Add a part with a sentence, such as:
+//
+//	bothy create view notes with text as long text --in APP/hikes
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+	"bothy/ui"
+)
+
+func main() {
+	app := bothy.New("Hikes")
+	bothy.AddAccounts(app)
+	app.Page("/", "Hikes", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		return h.Group(ui.Head("Hikes"), h.P("Write the content of this page.")), nil
+	})
+	app.Menu = []string{"/"}
+	app.Run()
+}

@@ -7,80 +7,14 @@ import (
 	"strings"
 )
 
-const notWritten = "Nothing is written. This version of bothy writes code for create view, create table, create section, add field and rename field."
+const notWritten = "Nothing is written. This version of bothy writes code for each sentence with create, add or rename."
 
-// meaning writes what a sentence will do, and puts the Go code in s.Code.
+// meaning writes what a sentence will do, for the sentences that bothy does
+// not write yet: remove, show and check. A sentence that writes shows a plan.
 func meaning(s *sentence) string {
 	var b strings.Builder
 	line := func(k, v string) { fmt.Fprintf(&b, "%-9s%s\n", k, v) }
 	switch s.Verb + " " + s.Noun {
-	case "create view", "create section", "create table":
-		s.Code = structCode(s)
-		switch s.Noun {
-		case "view":
-			one := s.Singular
-			line("Table", s.Name)
-			line("Who", s.Policy)
-			line("Actions", fmt.Sprintf("add_%s, change_%s, remove_%s", one, one, one))
-			line("", fmt.Sprintf("remove_%s asks a person first when a program calls it.", one))
-			line("Pages", fmt.Sprintf("/%s, /%s/{id}", s.Name, s.Name))
-			page := one
-			if one == s.Name {
-				page = one + "_one" // kit has no plural, and the list has views/kit.html.
-			}
-			line("Files", fmt.Sprintf("%s.go, views/%s.html, views/%s.html, %s_test.go", s.Name, s.Name, page, s.Name))
-		case "section":
-			s.Code += fmt.Sprintf("\nbothy.Manage[%s](app, %q, %q, %q, %s)\n", s.Type, "/"+s.Name, s.Title, s.Name, s.Policy)
-			line("Table", s.Name)
-			line("Who", s.Policy)
-			line("Actions", fmt.Sprintf("list_%s, add_%s, change_%s, remove_%s", s.Name, s.Singular, s.Singular, s.Singular))
-			line("Pages", fmt.Sprintf("/%s, /%s/{id}", s.Name, s.Name))
-		case "table":
-			s.Code += fmt.Sprintf("\n%s := bothy.OpenTable[%s](app, %q)\n", s.Name, s.Type, s.Name)
-			line("Table", s.Name+". It has no pages or actions.")
-		}
-		if s.Owned {
-			line("Owner", "Each person sees and changes only their own rows.")
-		}
-	case "create app":
-		s.Code = fmt.Sprintf("app := bothy.New(%q)\nbothy.AddAccounts(app)\napp.Menu = []string{}\napp.Run()\n", title(s.Name))
-		line("Folder", s.Name+", with main.go")
-	case "create accounts":
-		s.Code = "bothy.AddAccounts(app)\n"
-		line("Adds", "sign-in, passwords, API tokens and the page /people for admins")
-	case "create page":
-		pol := s.Policy
-		if pol == "" {
-			pol = "bothy.SignedIn"
-			s.Policy = pol
-		}
-		s.Code = fmt.Sprintf("app.Page(%q, %q, %s, func(c *bothy.Ctx) (h.Node, error) {\n\treturn h.H1(%q), nil\n})\n", s.Name, s.Title, pol, s.Title)
-	case "create action":
-		if s.Policy == "" {
-			s.Policy = "bothy.SignedIn"
-		}
-		in := camel(s.Name)
-		s.Code = fmt.Sprintf("type %s struct {\n\tID string `max:\"40\"`\n}\n\nbothy.Action(app, %q, %q, %s,\n\tfunc(c *bothy.Ctx, in %s) (struct{}, error) {\n\t\treturn struct{}{}, errors.New(\"Not written yet\")\n\t}", in, s.Name, title(s.Name)+".", s.Policy, in)
-		if s.AskHuman {
-			s.Code += fmt.Sprintf(",\n\tbothy.AskHuman(func(c *bothy.Ctx, in %s) string {\n\t\treturn %q\n\t})", in, title(s.Name)+"?")
-		}
-		s.Code += ")\n"
-		if s.AskHuman {
-			line("Asks", "A program must ask a person first, because the name starts with "+strings.SplitN(s.Name, "_", 2)[0]+".")
-		}
-	case "create job":
-		s.Code = fmt.Sprintf("app.Every(%s, %q, func(c *bothy.Ctx) error {\n\treturn nil\n})\n", s.Every, s.Name)
-	case "create migration":
-		s.Code = fmt.Sprintf("app.Migrate(%q, `\n`)\n", s.Name)
-		line("Where", "After the last OpenTable in main.go. Do not change it after it runs.")
-	case "add field":
-		f := s.Fields[0]
-		s.Code = fieldLine(f) + "\n"
-		line("Struct", "the struct of the table "+s.Table)
-		line("Column", f.Name+". Old rows get an empty value.")
-	case "rename field":
-		line("Struct", fmt.Sprintf("In the struct of %s, the field %s becomes %s, with the tag was:%q.", s.Table, camel(s.Name), camel(s.NewName), s.Name))
-		line("Data", fmt.Sprintf("The column %s becomes %s. The data stays.", s.Name, s.NewName))
 	case "remove field":
 		line("Struct", fmt.Sprintf("Removes the field %s from the struct of %s.", camel(s.Name), s.Table))
 		line("Data", "The column and its data stay in the database.")
@@ -97,9 +31,6 @@ func meaning(s *sentence) string {
 	}
 	var out strings.Builder
 	out.WriteString(s.Sentence + "\n\n")
-	if s.Code != "" {
-		out.WriteString(s.Code + "\n")
-	}
 	if b.Len() > 0 {
 		out.WriteString(b.String() + "\n")
 	}

@@ -1,0 +1,30 @@
+@ plain
+$ bothy create accounts --in APP --yes
+---
+bothy create accounts
+
+Plan for APP.
+
+Change main.go
+  +    8      bothy.AddAccounts(app)
+
+Notes
+  The app gets the pages /sign-in, /account, and /people for admins, and API tokens.
+  On the first start, the app makes the account admin and prints its password one time. Change it on the account page.
+
+Wrote main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== main.go
+// An app without accounts and without a menu.
+package main
+
+import "bothy"
+
+func main() {
+	app := bothy.New("Plain")
+	bothy.AddAccounts(app)
+	app.Run()
+}

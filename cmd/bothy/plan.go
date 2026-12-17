@@ -28,6 +28,7 @@ type plan struct {
 
 	app       *appCode
 	checkTest string // A test that bothy wrote, to run after the other checks.
+	checkDir  string // The folder for the checks, if it is not App.
 }
 
 type fileWrite struct {
@@ -62,13 +63,17 @@ type edit struct {
 // writes tells if bothy can write the code of a sentence in this version.
 func writes(s *sentence) bool {
 	switch s.Verb + " " + s.Noun {
-	case "create table", "create section", "add field", "rename field", "create view":
+	case "create table", "create section", "add field", "rename field", "create view",
+		"create page", "create action", "create job", "create migration", "create accounts", "create app":
 		return true
 	}
 	return false
 }
 
 func makePlan(s *sentence, dir string) (*plan, error) {
+	if s.Verb == "create" && s.Noun == "app" {
+		return newApp(s, dir)
+	}
 	a, err := loadApp(dir)
 	if err == errNoApp {
 		return nil, &planError{fmt.Sprintf("The folder %s has no Bothy app.", dir),
@@ -84,6 +89,16 @@ func makePlan(s *sentence, dir string) (*plan, error) {
 		err = p.newTable(s, edits)
 	case "create view":
 		err = p.newView(s, edits)
+	case "create page":
+		err = p.newPage(s, edits)
+	case "create action":
+		err = p.newAction(s, edits)
+	case "create job":
+		err = p.newJob(s, edits)
+	case "create migration":
+		err = p.newMigration(s, edits)
+	case "create accounts":
+		err = p.newAccounts(edits)
 	case "add field":
 		err = p.addField(s, edits)
 	case "rename field":
@@ -176,6 +191,9 @@ func (p *plan) newTable(s *sentence, edits map[string][]edit) error {
 	}
 	if err := p.refsOK(s.Fields, s.Name); err != nil {
 		return err
+	}
+	if s.Noun == "section" && a.pages["/"+s.Name] {
+		return &planError{fmt.Sprintf("The app already has the page /%s.", s.Name), ""}
 	}
 	if s.Noun == "section" && !a.users {
 		return errNoUsers
@@ -470,6 +488,9 @@ func (p *plan) write() int {
 	for _, c := range checks {
 		cmd := exec.Command(c[0], c[1:]...)
 		cmd.Dir = p.App
+		if p.checkDir != "" {
+			cmd.Dir = p.checkDir
+		}
 		out, err := cmd.CombinedOutput()
 		r := checkRun{Command: strings.Join(c, " "), OK: err == nil}
 		if err != nil {

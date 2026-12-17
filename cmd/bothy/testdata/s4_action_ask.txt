@@ -1,0 +1,100 @@
+@ basic
+$ bothy create action pay_invoice with id, amount as decimal from 0.01 to 10000 --in APP --yes
+---
+bothy create action pay_invoice with id, amount as decimal from 0.01 to 10000
+
+Plan for APP.
+
+New file action_pay_invoice.go
+  package main
+
+  import "bothy"
+
+  // PayInvoice is the input of the action pay_invoice.
+  type PayInvoice struct {
+  	ID     string  `max:"40"`
+  	Amount float64 `min:"0.01" max:"10000"`
+  }
+
+  // addPayInvoice declares the action pay_invoice. bothy wrote the first version from this sentence:
+  //
+  //	bothy create action pay_invoice with id, amount as decimal from 0.01 to 10000
+  func addPayInvoice(app *bothy.App) {
+  	bothy.Action(app, "pay_invoice", "Pay invoice.", bothy.SignedIn,
+  		func(c *bothy.Ctx, in PayInvoice) (struct{}, error) {
+  			// Write the work of the action here. It runs in one transaction: if it
+  			// returns an error, each change goes back. Until then, it says so.
+  			return struct{}{}, bothy.Fail(501, "The action pay_invoice is not written yet.")
+  		},
+  		// A program must ask a person first. Name the item in this sentence, so the
+  		// person knows exactly what changes.
+  		bothy.AskHuman(func(c *bothy.Ctx, in PayInvoice) string {
+  			return "Pay invoice?"
+  		}))
+  }
+
+Change main.go
+  +   23      addPayInvoice(app)
+
+Notes
+  The action answers 501 until you write its work in action_pay_invoice.go. Forms, the API and MCP show it now.
+  Change the sentence of AskHuman so that it names the item. A person reads only that sentence before they approve.
+
+Wrote action_pay_invoice.go and main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== action_pay_invoice.go
+package main
+
+import "bothy"
+
+// PayInvoice is the input of the action pay_invoice.
+type PayInvoice struct {
+	ID     string  `max:"40"`
+	Amount float64 `min:"0.01" max:"10000"`
+}
+
+// addPayInvoice declares the action pay_invoice. bothy wrote the first version from this sentence:
+//
+//	bothy create action pay_invoice with id, amount as decimal from 0.01 to 10000
+func addPayInvoice(app *bothy.App) {
+	bothy.Action(app, "pay_invoice", "Pay invoice.", bothy.SignedIn,
+		func(c *bothy.Ctx, in PayInvoice) (struct{}, error) {
+			// Write the work of the action here. It runs in one transaction: if it
+			// returns an error, each change goes back. Until then, it says so.
+			return struct{}{}, bothy.Fail(501, "The action pay_invoice is not written yet.")
+		},
+		// A program must ask a person first. Name the item in this sentence, so the
+		// person knows exactly what changes.
+		bothy.AskHuman(func(c *bothy.Ctx, in PayInvoice) string {
+			return "Pay invoice?"
+		}))
+}
+=== main.go
+// A small app for the tests of bothy.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Name   string `max:"80"`
+	Leaves string `kind:"date"`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+	})
+	addPayInvoice(app)
+	app.Run()
+}

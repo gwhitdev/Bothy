@@ -1,0 +1,8 @@
+@ basic
+$ bothy create migration "booked view" from nothing.sql --in APP
+---
+bothy create migration "booked view" from nothing.sql
+bothy cannot read nothing.sql.
+open nothing.sql: no such file or directory
+exit 2
+=== no file changed

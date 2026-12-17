@@ -34,6 +34,11 @@ type appCode struct {
 	users    bool // The code sets app.Users itself.
 
 	templatesDir string // The folder in app.Templates(files, "views"), if the app has templates.
+
+	pages      map[string]bool // Paths of pages, from Page, View, Manage and AddAccounts.
+	jobs       map[string]bool // Names in app.Every.
+	migrations map[string]bool // Names in app.Migrate.
+	newStmt    ast.Stmt        // app := bothy.New(...)
 }
 
 type structDecl struct {
@@ -54,7 +59,8 @@ func loadApp(dir string) (*appCode, error) {
 		return nil, err
 	}
 	a := &appCode{dir: dir, fset: gotoken.NewFileSet(), files: map[string]*ast.File{}, src: map[string][]byte{},
-		names: map[string]bool{}, types: map[string]structDecl{}, tables: map[string]tableDecl{}}
+		names: map[string]bool{}, types: map[string]structDecl{}, tables: map[string]tableDecl{},
+		pages: map[string]bool{}, jobs: map[string]bool{}, migrations: map[string]bool{}}
 	sort.Strings(names)
 	for _, path := range names {
 		if strings.HasSuffix(path, "_test.go") {
@@ -153,6 +159,32 @@ func (a *appCode) read(name string, f *ast.File) {
 		}
 		if _, ok := isBothy(call.Fun, pkg, "AddAccounts"); ok {
 			a.accounts, a.users = true, true
+			a.pages["/sign-in"], a.pages["/account"], a.pages["/people"] = true, true, true
+		}
+		lit := func(i int) string {
+			if i < len(call.Args) {
+				if l, ok := call.Args[i].(*ast.BasicLit); ok && l.Kind == gotoken.STRING {
+					s, _ := strconv.Unquote(l.Value)
+					return s
+				}
+			}
+			return ""
+		}
+		if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
+			switch sel.Sel.Name {
+			case "Page", "View":
+				if p := lit(0); strings.HasPrefix(p, "/") {
+					a.pages[p] = true
+				}
+			case "Every":
+				if n := lit(1); n != "" {
+					a.jobs[n] = true
+				}
+			case "Migrate":
+				if n := lit(0); n != "" {
+					a.migrations[n] = true
+				}
+			}
 		}
 		ix, ok := call.Fun.(*ast.IndexExpr)
 		if !ok {
@@ -162,6 +194,9 @@ func (a *appCode) read(name string, f *ast.File) {
 		typ, ok2 := ix.Index.(*ast.Ident)
 		if !ok || !ok2 {
 			return true
+		}
+		if p := lit(1); how == "Manage" && p != "" {
+			a.pages[p], a.pages[p+"/{id}"] = true, true
 		}
 		arg := 1
 		if how == "Manage" {
@@ -186,7 +221,7 @@ func (a *appCode) readMain(name string, fn *ast.FuncDecl, pkg string) {
 				if call, ok := s.Rhs[0].(*ast.CallExpr); ok {
 					if _, ok := isBothy(call.Fun, pkg, "New", "NewWith"); ok {
 						if id, ok := s.Lhs[0].(*ast.Ident); ok {
-							a.mainFile, a.appVar = name, id.Name
+							a.mainFile, a.appVar, a.newStmt = name, id.Name, s
 						}
 					}
 				}

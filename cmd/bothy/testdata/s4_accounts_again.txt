@@ -1,0 +1,7 @@
+@ basic
+$ bothy create accounts --in APP
+---
+bothy create accounts
+The app already has accounts.
+exit 2
+=== no file changed

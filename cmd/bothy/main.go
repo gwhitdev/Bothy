@@ -80,8 +80,8 @@ func run(args []string, in io.Reader, out, errOut io.Writer, tty bool) int {
 		}
 		fmt.Fprintf(errOut, "\nThe full sentence:\n  %s\n\n", s.Sentence)
 	}
-	text := meaning(s)
 	if !writes(s) {
+		text := meaning(s)
 		if asJSON {
 			return result(out, s)
 		}

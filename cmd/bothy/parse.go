@@ -24,8 +24,9 @@ type sentence struct {
 	Table    string   `json:"table,omitempty"`
 	NewName  string   `json:"new_name,omitempty"`
 	Topic    string   `json:"topic,omitempty"`
+	SQL      string   `json:"sql,omitempty"`
+	File     string   `json:"file,omitempty"` // An SQL file for a migration.
 	Sentence string   `json:"sentence"`
-	Code     string   `json:"code,omitempty"`
 
 	who        string // The words after "for", as typed.
 	nameTok    token  // The name, so an error can point at it.
@@ -66,9 +67,10 @@ type sentenceError struct {
 func (e *sentenceError) Error() string { return e.msg }
 
 type parser struct {
-	line string
-	toks []token
-	i    int
+	line   string
+	toks   []token
+	i      int
+	action bool // The fields are the input of an action, so id is a correct name.
 }
 
 func (p *parser) end() bool { return p.i >= len(p.toks) }
@@ -194,6 +196,7 @@ func parse(line string, toks []token) (*sentence, error) {
 		}
 	case "create action", "remove action":
 		if s.Name, err = p.name("action", "archive_trip"); err == nil && v == "create" {
+			p.action = true
 			err = p.clauses(s)
 			for _, w := range askWords {
 				s.AskHuman = s.AskHuman || s.Name == w || strings.HasPrefix(s.Name, w+"_")
@@ -209,6 +212,10 @@ func parse(line string, toks []token) (*sentence, error) {
 			err = p.clauses(s)
 			if err == nil && n == "job" && s.Every == "" {
 				err = p.fail(p.peek(), "A job needs a period.", `Write "every hour", "every day" or "every 15 minutes".`)
+			}
+			if err == nil && n == "migration" && s.SQL == "" && s.File == "" {
+				err = p.fail(p.peek(), "A migration needs its SQL.",
+					`Write with "create view ..." or from booked.sql. Bothy runs a migration one time for each database, so SQL that you add after it ran would never run.`)
 			}
 		}
 	case "remove view", "remove section":
@@ -300,7 +307,7 @@ func (p *parser) page(s *sentence) error {
 
 // clauseWord tells if the next word starts a clause.
 func (p *parser) clauseWord() bool {
-	for _, w := range []string{"with", "for", "owned", "singular", "called", "every"} {
+	for _, w := range []string{"with", "for", "owned", "singular", "called", "every", "from"} {
 		if p.is(w) {
 			return true
 		}
@@ -337,7 +344,27 @@ func (p *parser) clauses(s *sentence) error {
 		var err error
 		switch w {
 		case "with":
+			if s.Noun == "migration" {
+				if s.seen["from"] {
+					return p.fail(t, `Write "with" or "from", not both.`, "")
+				}
+				t := p.next()
+				if strings.TrimSpace(t.text) == "" {
+					err = p.fail(t, `Write the SQL after "with", in quotes.`, `Such as: with "create view booked as select name from trips"`)
+				}
+				s.SQL = t.text
+				break
+			}
 			err = p.fields(s)
+		case "from":
+			if s.seen["with"] {
+				return p.fail(t, `Write "with" or "from", not both.`, "")
+			}
+			f := p.next()
+			if f.text == "" {
+				err = p.fail(f, `Write the name of an SQL file after "from".`, "Such as: from booked.sql")
+			}
+			s.File = f.text
 		case "for":
 			err = p.who(s)
 		case "owned":
@@ -542,10 +569,15 @@ func (p *parser) field() (*field, error) {
 			"A name has small letters, digits and _, and starts with a letter.")
 	case reserved[n]:
 		return nil, p.fail(t, fmt.Sprintf("%q is a word of the sentence, so it cannot be the name of a field.", t.text), "")
+	case n == "id" && p.action:
 	case n == "id" || n == "created" || n == "rowid":
 		return nil, p.fail(t, fmt.Sprintf("Bothy makes the column %s itself.", n), "Use a different name.")
 	}
 	f := &field{Name: n, Go: camel(n), kind: "text", nameTok: t}
+	if n == "id" {
+		f.Go = "ID" // Go style. Bothy reads ID as the column id.
+		f.max, f.maxSet = "40", true
+	}
 	if back := snake(f.Go); back != n {
 		return nil, p.fail(t, fmt.Sprintf("Bothy would read the Go name %s as the column %s, not %s.", f.Go, back, n),
 			"Give each part between _ two letters or more.")
@@ -920,6 +952,12 @@ func (s *sentence) full() string {
 		}
 	case "create job", "create migration", "remove job":
 		w = append(w, quoteIf(s.Name))
+		if s.SQL != "" {
+			w = append(w, "with", quote(s.SQL))
+		}
+		if s.File != "" {
+			w = append(w, "from", quoteIf(s.File))
+		}
 	case "add field":
 		w = append(w, s.Fields[0].Words, "to", s.Table)
 	case "rename field":

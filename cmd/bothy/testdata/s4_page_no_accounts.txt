@@ -1,0 +1,38 @@
+@ plain
+$ bothy create page /report --in APP
+---
+bothy create page /report called Report
+
+Plan for APP.
+
+New file page_report.go
+  package main
+
+  import (
+  	"bothy"
+  	"bothy/h"
+  	"bothy/ui"
+  )
+
+  // addPageReport declares the page /report. bothy wrote the first version from this sentence:
+  //
+  //	bothy create page /report called Report
+  func addPageReport(app *bothy.App) {
+  	app.Page("/report", "Report", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+  		return h.Group(
+  			ui.Head("Report"),
+  			h.P("Write the content of this page."),
+  		), nil
+  	})
+  }
+
+Change main.go
+  +    8      app.Menu = []string{"/report"}
+  +    9      addPageReport(app)
+
+Notes
+  The app has no accounts, so nobody can sign in to see this page. Use "for everyone", or run: bothy create accounts
+
+Nothing is written. Add --yes to write these files.
+exit 0
+=== no file changed

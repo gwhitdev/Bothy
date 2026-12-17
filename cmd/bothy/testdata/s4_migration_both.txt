@@ -1,0 +1,6 @@
+$ bothy create migration "booked view" from a.sql with "select 1"
+---
+bothy create migration "booked view" from a.sql with "select 1"
+                                                ^^^^
+Write "with" or "from", not both.
+exit 2

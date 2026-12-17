@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -194,7 +195,9 @@ func TestFullFormReadsTheSame(t *testing.T) {
 	} {
 		a := mustParse(t, split(in))
 		b := mustParse(t, split(strings.TrimPrefix(a.Sentence, "bothy ")))
-		if meaning(a) != meaning(b) {
+		ja, _ := json.Marshal(a)
+		jb, _ := json.Marshal(b)
+		if string(ja) != string(jb) {
 			t.Errorf("%s\nreads differently as\n%s", in, a.Sentence)
 		}
 	}

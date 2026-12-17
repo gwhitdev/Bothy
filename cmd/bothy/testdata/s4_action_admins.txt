@@ -1,0 +1,91 @@
+@ basic
+$ bothy create action archive_trip with id, trip as link to trips, reason as long text optional for admins --in APP --yes
+---
+bothy create action archive_trip with id, trip as link to trips, reason as long text optional for admins
+
+Plan for APP.
+
+New file action_archive_trip.go
+  package main
+
+  import "bothy"
+
+  // ArchiveTrip is the input of the action archive_trip.
+  type ArchiveTrip struct {
+  	ID     string `max:"40"`
+  	Trip   string `ref:"trips"`
+  	Reason string `kind:"long" max:"5000" optional:""`
+  }
+
+  // addArchiveTrip declares the action archive_trip. bothy wrote the first version from this sentence:
+  //
+  //	bothy create action archive_trip with id, trip as link to trips, reason as long text optional for admins
+  func addArchiveTrip(app *bothy.App) {
+  	bothy.Action(app, "archive_trip", "Archive trip.", bothy.Role("admin"),
+  		func(c *bothy.Ctx, in ArchiveTrip) (struct{}, error) {
+  			// Write the work of the action here. It runs in one transaction: if it
+  			// returns an error, each change goes back. Until then, it says so.
+  			return struct{}{}, bothy.Fail(501, "The action archive_trip is not written yet.")
+  		})
+  }
+
+Change main.go
+  +   23      addArchiveTrip(app)
+
+Notes
+  The action answers 501 until you write its work in action_archive_trip.go. Forms, the API and MCP show it now.
+
+Wrote action_archive_trip.go and main.go.
+Checks
+  go vet .               correct
+  go run . describe      correct
+exit 0
+=== action_archive_trip.go
+package main
+
+import "bothy"
+
+// ArchiveTrip is the input of the action archive_trip.
+type ArchiveTrip struct {
+	ID     string `max:"40"`
+	Trip   string `ref:"trips"`
+	Reason string `kind:"long" max:"5000" optional:""`
+}
+
+// addArchiveTrip declares the action archive_trip. bothy wrote the first version from this sentence:
+//
+//	bothy create action archive_trip with id, trip as link to trips, reason as long text optional for admins
+func addArchiveTrip(app *bothy.App) {
+	bothy.Action(app, "archive_trip", "Archive trip.", bothy.Role("admin"),
+		func(c *bothy.Ctx, in ArchiveTrip) (struct{}, error) {
+			// Write the work of the action here. It runs in one transaction: if it
+			// returns an error, each change goes back. Until then, it says so.
+			return struct{}{}, bothy.Fail(501, "The action archive_trip is not written yet.")
+		})
+}
+=== main.go
+// A small app for the tests of bothy.
+package main
+
+import (
+	"bothy"
+	"bothy/h"
+)
+
+type Trip struct {
+	Name   string `max:"80"`
+	Leaves string `kind:"date"`
+}
+
+func main() {
+	app := bothy.New("Basic")
+	bothy.AddAccounts(app)
+	trips := bothy.Manage[Trip](app, "/trips", "Trips", "trips", bothy.SignedIn)
+	app.Menu = []string{"/trips"}
+	app.Page("/", "Home", bothy.SignedIn, func(c *bothy.Ctx) (h.Node, error) {
+		first, _ := trips.First(c, "1 order by name")
+		return h.P(first.Data.Name, " leaves on ", first.Data.Leaves), nil
+	})
+	addArchiveTrip(app)
+	app.Run()
+}
