@@ -190,9 +190,26 @@ func (t *Table[T]) Grid(c *Ctx, g Grid[T]) h.Node {
 }
 
 // refInfo lets a form show the rows of a linked table as a list.
+// checkRefs stops the app if a form has a field with ref to a table that gives
+// no choices. A person cannot type the ID of a row. A program can, so an
+// action with MachinesOnly needs no choices.
+func (a *App) checkRefs() {
+	for _, x := range a.order {
+		if x.machinesOnly {
+			continue
+		}
+		for _, f := range x.fields {
+			if f.ref != "" && !f.Computed && a.refs[f.ref] == nil {
+				mistakeAt(x.at, "bothy: "+x.name+"."+f.Name+" has ref to the table "+f.ref+", but that table gives no choices for a form. Call Choices on it, or make it with Manage")
+			}
+		}
+	}
+}
+
+// refInfo is what Table.Choices gives to a field with ref to the table.
 type refInfo struct {
 	who     Policy
-	path    string
+	show    *RouteFor[RowRef] // The page for one row. It can be nil.
 	choices func(c *Ctx) []Choice
 	label   func(c *Ctx, id string) string
 }
@@ -245,37 +262,13 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Managed[T] {
 	noun := strings.ToLower(words(one))
 	fields := fieldsOf("add_"+one, typ)
 	name := t.titleColumn()
-	label := func(r Row[T]) string {
-		if x := findColumn(t.cols, name); x != nil {
-			if s := reflect.ValueOf(r.Data).Field(x.index).String(); s != "" {
-				return s
-			}
-		}
-		return r.ID
-	}
+	label := t.rowLabel
 	var search []string
 	for _, x := range t.cols {
 		if x.kind == kText && x.ref == "" && !x.private {
 			search = append(search, x.name)
 		}
 	}
-	a.refs[table] = &refInfo{who: who, path: path,
-		choices: func(c *Ctx) []Choice {
-			rows, err := t.rows(c, fmt.Sprintf("order by %q collate nocase limit 500", name), nil)
-			stopIf(err)
-			out := []Choice{}
-			for _, r := range rows {
-				out = append(out, Choice{r.ID, label(r)})
-			}
-			return out
-		},
-		label: func(c *Ctx, id string) string {
-			if r, ok := t.Get(c, id); ok {
-				return label(r)
-			}
-			return id
-		}}
-
 	// cell shows one value. It resolves a link if the user can see that table.
 	cell := func(c *Ctx, f *field, r Row[T]) any {
 		v := reflect.ValueOf(r.Data).FieldByIndex(f.index).Interface()
@@ -287,7 +280,10 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Managed[T] {
 			return "No"
 		case string:
 			if ref := a.refs[f.ref]; f.ref != "" && v != "" && ref != nil && ref.who.allows(c) {
-				return h.Link(h.Href(ref.path+"/"+v), ref.label(c, v))
+				if ref.show == nil {
+					return ref.label(c, v)
+				}
+				return ref.show.Link(c, RowRef{v}, ref.label(c, v))
 			}
 			if f.Options != nil && v != "" {
 				return ui.Badge(ui.Neutral, v)
@@ -391,6 +387,7 @@ func Manage[T any](a *App, path, title, table string, who Policy) *Managed[T] {
 			ui.Card("", c.Form(change, opts...)),
 			h.P(h.Class("quiet"), "Added ", ui.Time(r.Created))), nil
 	})
+	t.Choices(who, m.Show)
 	return m
 }
 

@@ -68,6 +68,8 @@ The form shows the trips as a list, and the table shows a link. With `cascade`, 
 
 If the policy of "Trips" does not permit the user, the kit page does not show the names of the trips.
 
+The other table does not need to come from `Manage`. A table from `OpenTable` gives the list with [`Choices`](tables.md#choices-for-a-form).
+
 ## Using the Result
 
 `Manage` returns a `*bothy.Managed[T]`. It has all the methods of the [table](tables.md), and the handles of the two pages:

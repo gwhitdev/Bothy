@@ -33,6 +33,7 @@ Changed:
 New:
 
 - [The shape of a subject file](structure.md#the-shape-of-a-subject-file) for a larger app. `examples/trips` and `examples/timesheet` use it.
+- `Table.Choices`: a table from `OpenTable` can give the list for a field with `ref`. A form with a `ref` to a table without choices now stops the app at the start. Before, it showed a box for an ID.
 - `href` for templates: `{{href "/trips/{id}" .ID}}`.
 - `not_checked` in the output of `describe`: the calls in templates that Bothy cannot check.
 - `Href` and `Link` on a page handle. `Link` shows nothing if the user cannot open the page.

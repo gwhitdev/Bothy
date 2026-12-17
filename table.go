@@ -700,6 +700,56 @@ func (t *Table[T]) column(name string) *column {
 	return findColumn(t.cols, name)
 }
 
+// Choices lets a field with ref to this table show a list of the rows in a
+// form, and the label of a row in place of its ID in the grid of Manage. The
+// label is the first text field that is not private.
+//
+// who limits the users who see the list and the labels. A user who is not
+// permitted gets a box for an ID. show is the page for one row, and a label
+// links to it. Give nil if there is no such page. Manage calls Choices for its
+// table.
+//
+// A form for a field with ref to a table without Choices stops the app at the
+// start, because a person cannot type the ID of a row.
+func (t *Table[T]) Choices(who Policy, show *RouteFor[RowRef]) {
+	a := t.app
+	who.mustBeSet("the choices of " + t.name)
+	if a.refs[t.name] != nil {
+		mistake("bothy: table " + t.name + " has choices already. Manage gives them, so call Choices only for a table from OpenTable")
+	}
+	if a.handler != nil {
+		mistake("bothy: call Choices before the app starts")
+	}
+	name := t.titleColumn()
+	a.refs[t.name] = &refInfo{who: who, show: show,
+		choices: func(c *Ctx) []Choice {
+			rows, err := t.rows(c, fmt.Sprintf("order by %q collate nocase limit 500", name), nil)
+			stopIf(err)
+			out := []Choice{}
+			for _, r := range rows {
+				out = append(out, Choice{r.ID, t.rowLabel(r)})
+			}
+			return out
+		},
+		label: func(c *Ctx, id string) string {
+			if r, ok := t.Get(c, id); ok {
+				return t.rowLabel(r)
+			}
+			return id
+		}}
+}
+
+// rowLabel is the text that names a row: its first text field that is not
+// private, or its ID.
+func (t *Table[T]) rowLabel(r Row[T]) string {
+	if x := findColumn(t.cols, t.titleColumn()); x != nil {
+		if s := reflect.ValueOf(r.Data).Field(x.index).String(); s != "" {
+			return s
+		}
+	}
+	return r.ID
+}
+
 func (t *Table[T]) titleColumn() string {
 	if i := slices.IndexFunc(t.cols, func(x *column) bool { return x.kind == kText && x.ref == "" && !x.private }); i >= 0 {
 		return t.cols[i].name

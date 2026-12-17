@@ -40,6 +40,7 @@ t.All(c), t.Where(c, "cond", args...), t.First(c, "cond", args...) (Row[T], bool
 t.Get(c, id) (Row[T], bool), t.Count(c, "cond", args...)
 t.Add(c, v), t.Change(c, id, func(*T) error), t.Remove(c, id) // Each returns (Row[T], error).
 t.Grid(c, bothy.Grid[T]{Caption, Columns, Search, Filter, Args, Sort, PerPage, Empty})
+t.Choices(policy, show *RouteFor[RowRef]) // A form shows a ref to t as a list. show can be nil.
 bothy.Column[T]{Title, Sort, Number, Cell: func(Row[T]) any}
 Row[T]{ID, Created, Data}
 
@@ -87,6 +88,7 @@ A table field can have any type that works with `encoding/json`. Dates from a fo
 
 ## Rules
 
+- A form field with `ref:"table"` needs `Choices` on that table, or a table from `Manage`. The app does not start without it.
 - If rows belong to a user, put `owner:""` on a text field of the table. Do not write your own filter for it.
 - `Fix` is signed in a form, but the API can send a different value. Use `owner` or `FormOnly()` to protect an item.
 - SQL on a table with an owner must limit that table with `:me`. Use `c.AllOwners` only on a page for admins.

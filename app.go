@@ -431,6 +431,7 @@ func (a *App) build() {
 			mistakeAt("", "bothy: SignInPath must be a Public page")
 		}
 	}
+	a.checkRefs()
 	if a.views != nil {
 		var err error
 		if a.unchecked, err = a.checkViews(a.views); err != nil {
